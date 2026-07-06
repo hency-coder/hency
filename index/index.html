@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>星露谷物语 · 拖拽工具槽</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #1a3d2f; --panel-bg: #6b4f3a; --border: #8b6f4c; --gold: #ebc47f; --gold-dark: #c9a04b;
+            --text: #f0e6d2; --dark: #2d1e14; --shadow: #3a2a1e; --wood: #7a6040; --grass: #4c7a5b;
+        }
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; min-height: 100vh; background: var(--bg); display: flex; justify-content: center; align-items: center; font-family: 'Press Start 2P', cursive; image-rendering: pixelated; position: relative; touch-action: manipulation; overflow: hidden; }
+        .game-wrapper { background: var(--panel-bg); padding: 12px 16px 16px; border-radius: 20px; box-shadow: 0 10px 0 var(--shadow), 0 15px 25px rgba(0,0,0,0.55); border: 4px solid var(--border); position: relative; z-index: 1; margin: 10px; max-width: 95vw; }
+        .status-panel { display: flex; justify-content: space-between; align-items: center; background: #2c4a34; border: 5px solid var(--border); border-radius: 14px; padding: 6px 12px; margin-bottom: 10px; color: var(--text); text-shadow: 2px 2px 0 #1e3323; font-size: 8px; box-shadow: inset 0 -3px 0 #1d2f1d; gap: 8px; flex-wrap: wrap; }
+        .time-se { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+        .energy-mini { display: flex; align-items: center; gap: 4px; font-size: 7px; }
+        .energy-bg { width: 70px; height: 10px; background: #3a2a1e; border: 2px solid #deb887; border-radius: 8px; overflow: hidden; }
+        .energy-fill { height: 100%; background: #7cc46b; transition: width 0.15s; border-radius: 6px; }
+        .canvas-container { border: 7px solid var(--border); border-radius: 18px; overflow: hidden; box-shadow: inset 0 0 0 2px #d4b28c, 0 8px 0 #4f3a27; background: #3f5e3a; position: relative; }
+        canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; background: var(--grass); cursor: crosshair; touch-action: none; position: relative; z-index: 1; max-width: 640px; max-height: 640px; }
+        .controls-note { text-align: center; margin-top: 10px; color: #f2e0b0; font-size: 12.25px; text-shadow: 1px 1px 0 #1f3a1f; line-height: 1.5; }
+        .controls-note kbd { background: #382e22; padding: 2px 7px; border-radius: 20px; border: 2px solid #b99e6b; margin: 0 2px; font-size: 12.25px; }
+        .menu-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(26,61,47,0.97); backdrop-filter: blur(6px); display: flex; justify-content: center; align-items: center; z-index: 1000; font-family: 'Press Start 2P', cursive; }
+        .menu-content { background: var(--panel-bg); padding: 28px 32px; border-radius: 28px; border: 8px solid var(--gold); box-shadow: 0 14px 0 var(--shadow); text-align: center; max-width: 92%; }
+        .menu-content h1 { color: #f0e0b0; text-shadow: 4px 4px 0 var(--shadow); font-size: 20px; margin-bottom: 20px; line-height: 1.4; }
+        .seed-input { margin: 14px 0; text-align: left; }
+        .seed-input label { color: var(--gold); font-size: 10px; margin-bottom: 7px; display: block; }
+        .seed-input input { width: 100%; padding: 10px; background: var(--dark); border: 4px solid #ebc18b; border-radius: 14px; color: #f0e0b0; font-family: monospace; font-size: 14px; outline: none; }
+        .menu-button { background: var(--wood); border: 4px solid #ebc18b; border-radius: 18px; padding: 13px 26px; font-size: 14px; color: #f0e0b0; cursor: pointer; box-shadow: 0 5px 0 #2e241a; margin: 10px 0; transition: 0.04s linear; display: block; width: 100%; font-family: 'Press Start 2P', cursive; position: relative; overflow: visible; }
+        .menu-button:active { transform: translateY(3px); box-shadow: 0 2px 0 #2e241a; }
+        .menu-footer { margin-top: 16px; color: var(--gold); font-size: 7px; line-height: 1.5; opacity: 0.85; }
+        .hidden { display: none !important; }
+        #file-upload-input { display: none; }
+        .tooltip { position: fixed; background: rgba(0,0,0,0.88); backdrop-filter: blur(8px); color: #fff8e7; font-family: 'Press Start 2P', cursive; font-size: 9px; padding: 6px 10px; border-radius: 10px; border: 2px solid #ebc18b; box-shadow: 0 2px 8px black; white-space: nowrap; z-index: 400; pointer-events: none; transition: 0.02s linear; }
+        .selected-item-hint { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); padding: 7px 14px; border-radius: 36px; border: 2px solid #ebc18b; color: #f0e0b0; font-size: 10px; font-family: 'Press Start 2P', cursive; z-index: 300; white-space: nowrap; pointer-events: none; display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 10px black; }
+        .selected-item-hint span { font-size: 20px; }
+        .mobile-controls { position: fixed; bottom: 0; left: 0; right: 0; pointer-events: none; z-index: 200; height: 180px; }
+        .rocker-area { position: absolute; left: 16px; bottom: 16px; width: 120px; height: 120px; pointer-events: auto; touch-action: none; }
+        .rocker-base { position: absolute; width: 100%; height: 100%; background: rgba(30,20,12,0.75); backdrop-filter: blur(12px); border-radius: 50%; border: 2px solid rgba(235,196,127,0.8); box-shadow: 0 0 0 3px rgba(0,0,0,0.3), inset 0 2px 5px rgba(0,0,0,0.5); }
+        .rocker-thumb { position: absolute; width: 48px; height: 48px; background: radial-gradient(circle at 30% 30%, #ffdfa5, #c9a04b); border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%); box-shadow: 0 4px 8px rgba(0,0,0,0.4); border: 1px solid #ffeaaf; pointer-events: none; transition: background 0.15s; }
+        .rocker-thumb.sprinting { background: radial-gradient(circle at 30% 30%, #ffaa44, #e07020); box-shadow: 0 0 16px rgba(255,150,50,0.6); }
+        .action-panel { position: absolute; right: 14px; bottom: 16px; background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); border-radius: 50px; padding: 6px 12px; display: flex; gap: 8px; align-items: center; pointer-events: auto; border: 1px solid rgba(235,196,127,0.5); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .action-btn { background: var(--dark); border-radius: 36px; padding: 5px 10px; color: #f0e0b0; font-size: 8px; text-align: center; border: 2px solid #ebc18b; box-shadow: 0 3px 0 var(--shadow); cursor: pointer; font-family: 'Press Start 2P', cursive; white-space: nowrap; position: relative; }
+        .action-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
+        .tool-btn { background: var(--dark); border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 18px; border: 2px solid #ebc18b; box-shadow: 0 3px 0 var(--shadow); cursor: pointer; line-height: 1; position: relative; }
+        .tool-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shadow); }
+        .chat-container { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); width: 84%; max-width: 540px; background: rgba(0,0,0,0.88); border: 2px solid #ebc18b; border-radius: 8px; z-index: 600; display: flex; flex-direction: column; pointer-events: auto; }
+        .chat-messages { max-height: 150px; overflow-y: auto; padding: 7px; display: flex; flex-direction: column; gap: 2px; }
+        .chat-message { font-size: 8px; color: #f0e0b0; font-family: 'Press Start 2P', cursive; word-wrap: break-word; line-height: 1.4; }
+        .chat-input { background: var(--dark); border: none; border-top: 1px solid #ebc18b; color: #f0e0b0; padding: 9px 10px; font-family: 'Press Start 2P', cursive; font-size: 9px; outline: none; border-radius: 0 0 6px 6px; }
+        .chat-input::placeholder { color: #b99e6b; opacity: 0.7; }
+        .fishing-bar-container { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 44px; height: 200px; background: rgba(0,0,0,0.7); border: 2px solid #ebc18b; border-radius: 8px; z-index: 500; pointer-events: auto; touch-action: none; display: none; }
+        .fishing-bar-inner { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 6px; }
+        .fishing-fish { position: absolute; width: 32px; height: 16px; background: #ff9944; border-radius: 4px; left: 6px; transition: top 0.05s; }
+        .fishing-hook { position: absolute; width: 38px; height: 12px; background: #4488ff; border-radius: 4px; left: 3px; box-shadow: 0 0 8px #88bbff; }
+        .loading-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 700; display: flex; justify-content: center; align-items: center; flex-direction: column; pointer-events: auto; }
+        .loading-content { text-align: center; color: #f0e6d2; font-family: 'Press Start 2P', cursive; font-size: 12px; }
+        .loading-text { margin-bottom: 15px; text-shadow: 2px 2px 0 #3a2a1e; }
+        .progress-bar { width: 260px; height: 14px; background: #3a2a1e; border: 2px solid #ebc18b; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 0 #1f140a; }
+        .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #7cc46b, #a8e06e); transition: width 0.08s linear; border-radius: 6px; }
+        .btn-particle { position: fixed; pointer-events: none; z-index: 2000; border-radius: 50%; background: #ffffff; box-shadow: 0 0 6px 2px rgba(255,255,255,0.8); transform: translate(-50%, -50%); opacity: 1; will-change: transform, opacity, box-shadow; }
+        @media (max-width: 700px) { .rocker-area { width: 100px; height: 100px; left: 10px; bottom: 10px; } .rocker-thumb { width: 40px; height: 40px; } .action-panel { right: 8px; bottom: 10px; padding: 4px 8px; gap: 5px; } .action-btn { padding: 3px 7px; font-size: 7px; } .tool-btn { width: 34px; height: 34px; font-size: 15px; } .selected-item-hint { font-size: 8px; bottom: 10px; padding: 4px 10px; gap: 5px; } .selected-item-hint span { font-size: 16px; } canvas { max-width: 100vw; max-height: 60vh; } .status-panel { font-size: 6px; gap: 3px; } .energy-bg { width: 50px; height: 8px; } .progress-bar { width: 200px; height: 10px; } .loading-content { font-size: 10px; } .controls-note { font-size: 10px; } .controls-note kbd { font-size: 10px; } }
+    </style>
+</head>
+<body>
+    <input type="file" id="file-upload-input" accept=".sav,application/octet-stream" />
+    <div id="main-menu" class="menu-overlay">
+        <div class="menu-content">
+            <h1>🌾 星露谷物语<br><small style="font-size:10px;">拖拽工具槽</small></h1>
+            <div class="menu-button" id="show-seed-menu-btn">🌱 开始新游戏</div>
+            <div class="menu-button" id="load-game-menu-btn" style="background:#5d7a4f;">📂 上传存档</div>
+            <div class="menu-footer">WASD/摇杆移动 · Shift奔跑 · E背包 · 右键使用 · 拖拽物品到空格</div>
+        </div>
+    </div>
+    <div id="seed-menu" class="menu-overlay hidden">
+        <div class="menu-content"><h1>🌱 世界种子</h1><div class="seed-input"><label>🔢 种子 (数字)</label><input type="text" id="seed-input" placeholder="例如: 2025" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div><div class="menu-button" id="confirm-seed-btn">下一步：选择操作模式</div><div class="menu-button" id="back-to-main-from-seed" style="background:#5d4a33;padding:10px 18px;font-size:12px;">返回</div></div>
+    </div>
+    <div id="mode-menu" class="menu-overlay hidden">
+        <div class="menu-content"><h1>🎮 选择操作模式</h1><div class="menu-button" id="pc-mode-btn">🖥️ 电脑版 (键盘+鼠标)</div><div class="menu-button" id="mobile-mode-btn">📱 手机版 (摇杆)</div><div class="menu-button" id="back-to-seed-from-mode" style="background:#5d4a33;padding:10px 18px;font-size:12px;">↺ 返回</div></div>
+    </div>
+
+    <div class="game-wrapper" id="gameWrapper">
+        <div class="status-panel">
+            <div class="time-se"><span id="dateDisplay">🌸 春 1日</span><span id="gameTimeDisplay">☀️ 6:00 am</span></div>
+            <div class="energy-mini"><span>⚡</span><div class="energy-bg"><div class="energy-fill" style="width:75%"></div></div><span id="energyText">135/180</span></div>
+            <div><span id="weatherIcon" style="font-size:14px;">☀️</span><span id="saveIndicator" style="opacity:0.6;margin-left:6px;">💾</span></div>
+        </div>
+        <div class="canvas-container" id="canvasContainer">
+            <canvas id="gameCanvas" width="640" height="640"></canvas>
+            <div id="loadingOverlay" class="loading-overlay hidden">
+                <div class="loading-content"><div class="loading-text">📂 正在读取存档...</div><div class="progress-bar"><div class="progress-fill" id="loadProgressFill"></div></div></div>
+            </div>
+            <div id="fishingBar" class="fishing-bar-container">
+                <div class="fishing-bar-inner" id="fishingBarInner">
+                    <div class="fishing-fish" id="fishingFish"></div><div class="fishing-hook" id="fishingHook"></div>
+                </div>
+            </div>
+            <div id="chatContainer" class="chat-container hidden">
+                <div id="chatMessages" class="chat-messages"></div>
+                <input type="text" id="chatInput" class="chat-input" placeholder="输入消息... /find home" maxlength="200" />
+            </div>
+        </div>
+        <div class="controls-note" id="controlNote"><kbd>WASD</kbd> 移动 · <kbd>E</kbd>背包 · <kbd>L</kbd>存档 · <kbd>Shift</kbd>奔跑 · <kbd>T</kbd>聊天 · <kbd>右键</kbd>使用工具槽物品</div>
+    </div>
+    <div id="mobileControls" class="mobile-controls hidden"></div>
+    <div id="selectedHint" class="selected-item-hint hidden">🎒 未选中物品</div>
+    <div id="itemTooltip" class="tooltip hidden"></div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+            const tooltipDiv = document.getElementById('itemTooltip');
+            const chatContainer = document.getElementById('chatContainer');
+            const chatMessages = document.getElementById('chatMessages');
+            const chatInput = document.getElementById('chatInput');
+            const fishingBarDiv = document.getElementById('fishingBar');
+            const fishingFish = document.getElementById('fishingFish');
+            const fishingHook = document.getElementById('fishingHook');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            const loadProgressFill = document.getElementById('loadProgressFill');
+            let chatOpen = false, homeArrowActive = false, isFishing = false, fishingData = null;
+
+            function spawnButtonParticles(clientX, clientY) {
+                const count = 10;
+                for (let i = 0; i < count; i++) {
+                    const particle = document.createElement('div');
+                    particle.className = 'btn-particle';
+                    const angle = Math.random() * Math.PI * 2;
+                    const distance = 12 + Math.random() * 18;
+                    const size = 2.5 + Math.random() * 4;
+                    const tx = Math.cos(angle) * distance;
+                    const ty = Math.sin(angle) * distance;
+                    particle.style.left = clientX + 'px';
+                    particle.style.top = clientY + 'px';
+                    particle.style.width = size + 'px';
+                    particle.style.height = size + 'px';
+                    particle.style.boxShadow = '0 0 ' + (size + 2) + 'px ' + (size / 2) + 'px rgba(255,255,255,0.75)';
+                    particle.style.transition = 'all 0.35s cubic-bezier(0.22, 0.61, 0.36, 1)';
+                    document.body.appendChild(particle);
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => {
+                            particle.style.transform = 'translate(calc(-50% + ' + tx + 'px), calc(-50% + ' + ty + 'px))';
+                            particle.style.opacity = '0';
+                            particle.style.boxShadow = '0 0 0px 0px rgba(255,255,255,0)';
+                        });
+                    });
+                    setTimeout(() => { if (particle.parentNode) particle.parentNode.removeChild(particle); }, 420);
+                }
+            }
+
+            // 图片加载状态缓存
+            const imgLoaded = {};
+            function createImage(src, key) {
+                const img = new Image();
+                img.onload = () => { imgLoaded[key] = true; };
+                img.onerror = () => { imgLoaded[key] = false; };
+                img.src = src;
+                return img;
+            }
+
+            let potatoSeedImg = createImage('Potato_Seeds_things.png', 'potatoSeedImg');
+            let tomatoSeedImg = createImage('Tomato_Seeds_things.png', 'tomatoSeedImg');
+            let parsnipSeedImg = createImage('Parsnip_Seeds_things.png', 'parsnipSeedImg');
+            let woodImg = createImage('36px-Wood_things.png', 'woodImg');
+            let appleImg = createImage('36px-Apple_things.png', 'appleImg');
+            let stoneImg = createImage('Stone_things.png', 'stoneImg');
+            let ironOreImg = createImage('36px-Iron_Ore_things.png', 'ironOreImg');
+            let copperOreImg = createImage('36px-Copper_Ore_things.png', 'copperOreImg');
+            let goldOreImg = createImage('36px-Gold_Ore_things.png', 'goldOreImg');
+            let diamondImg = createImage('Diamond_things.png', 'diamondImg');
+            let bambooPoleImg = createImage('Bamboo_Pole_things.png', 'bambooPoleImg');
+            let wateringCanImg = createImage('Watering_Can_things.png', 'wateringCanImg');
+            let backpackImg = createImage('Backpack.png', 'backpackImg');
+            let axeImg = createImage('Axe_things.png', 'axeImg');
+            let hoeImg = createImage('Hoe_things.png', 'hoeImg');
+            let pickaxeImg = createImage('Pickaxe_things.png', 'pickaxeImg');
+            let parsnipImg = createImage('Parsnip_things.png', 'parsnipImg');
+            let parsnipPlantImg = createImage('Parsnip_Stage_4_plants.png', 'parsnipPlantImg');
+            let potatoImg = createImage('36px-Potato_things.png', 'potatoImg');
+            let potatoPlantImg = createImage('Potato_Stage_5_things.png', 'potatoPlantImg');
+            let woodFloorImg = createImage('Wood_Floor.png', 'woodFloorImg');
+            let springImg = createImage('Spring.png', 'springImg');
+            let summerImg = createImage('Summer.png', 'summerImg');
+            let fallImg = createImage('Fall.png', 'fallImg');
+            let winterImg = createImage('Winter.png', 'winterImg');
+
+            function imgReady(img) { return img && img.complete && img.naturalWidth > 0; }
+
+            function getItemImage(id) {
+                switch(id) {
+                    case 11: return imgReady(potatoSeedImg) ? potatoSeedImg : null;
+                    case 13: return imgReady(tomatoSeedImg) ? tomatoSeedImg : null;
+                    case 3: return imgReady(parsnipSeedImg) ? parsnipSeedImg : null;
+                    case 4: return imgReady(parsnipImg) ? parsnipImg : null;
+                    case 12: return imgReady(potatoImg) ? potatoImg : null;
+                    case 1: return imgReady(woodImg) ? woodImg : null;
+                    case 5: return imgReady(appleImg) ? appleImg : null;
+                    case 0: return imgReady(stoneImg) ? stoneImg : null;
+                    case 7: return imgReady(ironOreImg) ? ironOreImg : null;
+                    case 6: return imgReady(copperOreImg) ? copperOreImg : null;
+                    case 8: return imgReady(goldOreImg) ? goldOreImg : null;
+                    case 9: return imgReady(diamondImg) ? diamondImg : null;
+                    default: return null;
+                }
+            }
+
+            // 春季自定义音乐
+            let springMusicAvailable = false;
+            const springMusicFiles = [
+                "Spring (It's A Big World Outside).mp3",
+                "Spring (The Valley Comes Alive).mp3",
+                "Spring (Wild Horseradish Jam).mp3"
+            ];
+            let springMusicLoaded = [];
+            let currentPlayingAudio = null;
+            let musicCooldownTimer = null;
+            let musicCooldown = false;
+
+            function detectSpringMusic() {
+                const promises = springMusicFiles.map(file => {
+                    return new Promise((resolve) => {
+                        const audio = new Audio();
+                        audio.src = file;
+                        audio.preload = 'auto';
+                        const onSuccess = () => {
+                            if (!springMusicLoaded.includes(file)) springMusicLoaded.push(file);
+                            audio.removeEventListener('canplaythrough', onSuccess);
+                            audio.removeEventListener('loadeddata', onSuccess);
+                            resolve();
+                        };
+                        const onError = () => {
+                            audio.removeEventListener('error', onError);
+                            resolve();
+                        };
+                        audio.addEventListener('canplaythrough', onSuccess, { once: true });
+                        audio.addEventListener('loadeddata', onSuccess, { once: true });
+                        audio.addEventListener('error', onError, { once: true });
+                        setTimeout(() => resolve(), 3000);
+                    });
+                });
+                Promise.all(promises).then(() => {
+                    if (springMusicLoaded.length > 0) springMusicAvailable = true;
+                });
+            }
+            detectSpringMusic();
+
+            let audioCtx = null; let melodyTimer = null; let currentMusicType = null; const MUSIC_BPM = 150; const BEAT_MS = (60 / MUSIC_BPM) * 1000;
+            const noteFreq = {'C3':130.81,'D3':146.83,'Eb3':155.56,'E3':164.81,'F3':174.61,'G3':196.00,'Ab3':207.65,'A3':220.00,'Bb3':233.08,'B3':246.94,'C4':261.63,'D4':293.66,'Eb4':311.13,'E4':329.63,'F4':349.23,'G4':392.00,'A4':440.00,'B4':493.88,'C5':523.25};
+            const groundMelody = [['E4',1],['G4',1],['A4',1],['G4',1],['E4',1],['C4',1],['D4',1],['E4',1],['G4',1],['E4',1],['C4',1],['D4',1],['E4',1],['C4',1],['D4',1],['E4',2],['E4',1],['G4',1],['A4',1],['B4',1],['C5',1],['B4',1],['A4',1],['G4',1],['E4',1],['D4',1],['C4',1],['D4',1],['E4',1],['C4',1],['D4',2]];
+            const mineMelody = [['C3',1],['Eb3',1],['G3',1],['Bb3',1],['C4',1],['Bb3',1],['G3',1],['Eb3',1],['F3',1],['Ab3',1],['C4',1],['Eb4',1],['C4',1],['Ab3',1],['F3',1],['G3',2],['C3',1],['Eb3',1],['F3',1],['G3',1],['Ab3',1],['G3',1],['F3',1],['Eb3',1],['C3',1],['Eb3',1],['G3',1],['C4',1],['Bb3',1],['G3',1],['Eb3',2]];
+            function initAudioContext(){if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){console.warn('无法创建AudioContext',e);return;}}if(audioCtx.state==='suspended')audioCtx.resume().catch(e=>console.warn('AudioContext恢复失败',e));}
+            function playNote(freq,dur,wave='square',vol=0.06){if(!audioCtx||audioCtx.state!=='running')return;const t=audioCtx.currentTime;const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.type=wave;o.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur*0.85);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+dur);}
+            function stopMusic(){if(melodyTimer){clearTimeout(melodyTimer);melodyTimer=null;}if(currentPlayingAudio){currentPlayingAudio.pause();currentPlayingAudio=null;}currentMusicType=null;}
+            function startDefaultMusic(type) {
+                stopMusic();
+                currentMusicType = type;
+                const melody = type === 'mine' ? mineMelody : groundMelody;
+                const wave = type === 'mine' ? 'sawtooth' : 'square';
+                let step = 0;
+                function scheduleNext() {
+                    if (currentMusicType !== type) return;
+                    const [n, b] = melody[step % melody.length];
+                    const f = noteFreq[n];
+                    const dur = b * BEAT_MS / 1000;
+                    if (f) playNote(f, dur, wave, type === 'mine' ? 0.07 : 0.065);
+                    step++;
+                    melodyTimer = setTimeout(scheduleNext, b * BEAT_MS);
+                }
+                scheduleNext();
+            }
+            function startMusic(type) {
+                stopMusic();
+                initAudioContext();
+                if (!audioCtx) return;
+                if (type === 'ground' && seasonIndex === 0 && springMusicAvailable && !musicCooldown) {
+                    const randomFile = springMusicLoaded[Math.floor(Math.random() * springMusicLoaded.length)];
+                    const audio = new Audio(randomFile);
+                    audio.volume = 0.5;
+                    currentPlayingAudio = audio;
+                    audio.play().catch(e => {
+                        console.warn('春季音乐播放失败，回退到默认', e);
+                        currentPlayingAudio = null;
+                        startDefaultMusic(type);
+                        return;
+                    });
+                    audio.addEventListener('ended', () => {
+                        currentPlayingAudio = null;
+                        musicCooldown = true;
+                        if (musicCooldownTimer) clearTimeout(musicCooldownTimer);
+                        musicCooldownTimer = setTimeout(() => {
+                            musicCooldown = false;
+                            musicCooldownTimer = null;
+                        }, 65000);
+                    });
+                    audio.addEventListener('error', () => {
+                        currentPlayingAudio = null;
+                        startDefaultMusic(type);
+                    });
+                    currentMusicType = type;
+                    return;
+                }
+                startDefaultMusic(type);
+            }
+            document.addEventListener('click',()=>{if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();},{once:false});
+
+            function showLoadingProgress(){loadingOverlay.classList.remove('hidden');loadProgressFill.style.width='0%';}
+            function updateLoadingProgress(p){loadProgressFill.style.width=Math.min(100,Math.max(0,p))+'%';}
+            function hideLoadingProgress(){loadProgressFill.style.width='100%';setTimeout(()=>{loadingOverlay.classList.add('hidden');loadProgressFill.style.width='0%';},300);}
+            function openChat(){if(chatOpen)return;chatOpen=true;chatContainer.classList.remove('hidden');chatInput.value='';chatInput.focus();if(chatMessages.children.length===0)addChatMessage("系统","输入消息按回车发送，输入 /find home 导航回家","#aaaaff");}
+            function closeChat(){if(!chatOpen)return;chatOpen=false;chatContainer.classList.add('hidden');chatInput.blur();}
+            function sendChatMessage(){const msg=chatInput.value.trim();if(!msg)return;if(msg=="/find home"){homeArrowActive=true;addChatMessage("系统","蓝色箭头将指引你回家 🏠","#aaaaff");}else addChatMessage("玩家",msg,"#f0e0b0");chatInput.value='';chatInput.focus();}
+            function addChatMessage(sender,text,color="#f0e0b0"){const d=document.createElement('div');d.className='chat-message';d.innerHTML='<span style="color:#ebc47f;">['+sender+']</span> <span style="color:'+color+';">'+text.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</span>';chatMessages.appendChild(d);if(chatMessages.children.length>50)chatMessages.removeChild(chatMessages.firstChild);chatMessages.scrollTop=chatMessages.scrollHeight;}
+
+            const ENC_KEY_PHRASE="stardew-valley-infinite-secret";let cryptoKey=null;
+            async function getCryptoKey(){if(cryptoKey)return cryptoKey;const e=new TextEncoder();const km=await crypto.subtle.importKey("raw",e.encode(ENC_KEY_PHRASE),{name:"PBKDF2"},false,["deriveKey"]);cryptoKey=await crypto.subtle.deriveKey({name:"PBKDF2",salt:e.encode("stardew-salt"),iterations:100000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},true,["encrypt","decrypt"]);return cryptoKey;}
+
+            const TILE={GRASS:0,WATER:1,TREE_TRUNK:2,LEAVES:11,STONE:3,WALL:4,FLOOR:5,TILLED:6,TILLED_WATERED:10,CROP:7,WATERED_CROP:8,HARVESTABLE:9,WOOD_BLOCK:12,ORE_VEIN:13,BED:14,CROP_POTATO:15,CROP_TOMATO:16,CROP_BLUEBERRY:17,CROP_CORN:18,HARVEST_POTATO:19,HARVEST_TOMATO:20,HARVEST_BLUEBERRY:21,HARVEST_CORN:22,WATERED_CROP_POTATO:23,WATERED_CROP_TOMATO:24,WATERED_CROP_BLUEBERRY:25,WATERED_CROP_CORN:26,MINE_ENTRANCE:30,MINE_WALL:31,MINE_FLOOR:32,STAIRS_UP:33,STAIRS_DOWN:34};
+            const CROP_CONFIG={3:{name:'防风草',harvestId:4,seedId:3,emoji:'🥕',growTime:4000,seasons:[0,2],tileCrop:TILE.CROP,tileWatered:TILE.WATERED_CROP,tileHarvest:TILE.HARVESTABLE},11:{name:'土豆',harvestId:12,seedId:11,emoji:'🥔',growTime:5000,seasons:[0,1],tileCrop:TILE.CROP_POTATO,tileWatered:TILE.WATERED_CROP_POTATO,tileHarvest:TILE.HARVEST_POTATO},13:{name:'番茄',harvestId:14,seedId:13,emoji:'🍅',growTime:3500,seasons:[1],tileCrop:TILE.CROP_TOMATO,tileWatered:TILE.WATERED_CROP_TOMATO,tileHarvest:TILE.HARVEST_TOMATO},15:{name:'蓝莓',harvestId:16,seedId:15,emoji:'🫐',growTime:5500,seasons:[1,2],tileCrop:TILE.CROP_BLUEBERRY,tileWatered:TILE.WATERED_CROP_BLUEBERRY,tileHarvest:TILE.HARVEST_BLUEBERRY},17:{name:'玉米',harvestId:18,seedId:17,emoji:'🌽',growTime:6000,seasons:[1,2],tileCrop:TILE.CROP_CORN,tileWatered:TILE.WATERED_CROP_CORN,tileHarvest:TILE.HARVEST_CORN}};
+
+            function getCropConfigByTile(t){for(let[k,c]of Object.entries(CROP_CONFIG)){if(c.tileCrop===t||c.tileWatered===t||c.tileHarvest===t)return c;}if(t===TILE.CROP||t===TILE.WATERED_CROP||t===TILE.HARVESTABLE)return CROP_CONFIG[3];return null;}
+            function isCropTile(t){return t>=TILE.CROP&&t<=TILE.HARVESTABLE||(t>=TILE.CROP_POTATO&&t<=TILE.HARVEST_CORN)||(t>=TILE.WATERED_CROP_POTATO&&t<=TILE.WATERED_CROP_CORN);}
+            function isWateredCropTile(t){return t===TILE.WATERED_CROP||(t>=TILE.WATERED_CROP_POTATO&&t<=TILE.WATERED_CROP_CORN);}
+            function isHarvestableTile(t){return t===TILE.HARVESTABLE||(t>=TILE.HARVEST_POTATO&&t<=TILE.HARVEST_CORN);}
+
+            let map=[],ROWS=20,COLS=20,cropTimer=[],digRemaining=[],grassTex=[],tilledTex=[],houseOffsetX=0,houseOffsetY=0;
+            const PREGEN_DISTANCE=520;let rng={seed:0};let trees=[],treeAnimations=[],currentWeather="SUNNY";
+            const WEATHER_ICONS={SUNNY:"☀️",CLOUDY:"☁️",RAIN:"🌧️",SNOW:"❄️"};let weatherParticles=[];
+            let isUnderground=false,mineLevel=0,mineMap=[],mineRows=20,mineCols=20;let mineEntrancePositions=[];
+            const MINE_CHUNK_SIZE=75;
+
+            function rollNewWeather(){if(seasonIndex===3)currentWeather="SNOW";else{let r=random();if(r<0.6)currentWeather="SUNNY";else if(r<0.82)currentWeather="CLOUDY";else currentWeather="RAIN";}updateWeatherIcon();initWeatherParticles();if(currentWeather==="RAIN"){for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){if(map[r][c]===TILE.TILLED)map[r][c]=TILE.TILLED_WATERED;else if(isCropTile(map[r][c])&&!isWateredCropTile(map[r][c])){const cfg=getCropConfigByTile(map[r][c]);if(cfg){map[r][c]=cfg.tileWatered;cropTimer[r][c]=cfg.growTime;}else{map[r][c]=TILE.WATERED_CROP;cropTimer[r][c]=4000;}}}showMessage("🌧️ 雨水浇灌了土地");}}
+            function updateWeatherIcon(){document.getElementById('weatherIcon').textContent=WEATHER_ICONS[currentWeather]||"☀️";}
+            function initWeatherParticles(){weatherParticles=[];let cnt=currentWeather==="RAIN"?160:currentWeather==="SNOW"?90:0;for(let i=0;i<cnt;i++)weatherParticles.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,speed:2+Math.random()*5,len:currentWeather==="SNOW"?4:8});}
+            function updateWeatherParticles(){if(currentWeather!=="RAIN"&&currentWeather!=="SNOW")return;for(let p of weatherParticles){p.y+=p.speed;if(p.y>canvas.height){p.y=-5;p.x=Math.random()*canvas.width;}if(currentWeather==="RAIN"){p.x+=(Math.random()-0.5)*0.7;p.x=Math.max(0,Math.min(canvas.width,p.x));}else{p.x+=(Math.random()-0.5)*0.4;p.x=Math.max(0,Math.min(canvas.width,p.x));}}}
+            function drawWeatherEffects(){if(isUnderground)return;if(currentWeather==="RAIN"){ctx.fillStyle="rgba(60,70,90,0.28)";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.save();ctx.globalAlpha=0.45;ctx.strokeStyle="#aad4ff";ctx.lineWidth=1.5;for(let p of weatherParticles){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-2,p.y+p.len);ctx.stroke();}ctx.restore();}else if(currentWeather==="SNOW"){ctx.save();ctx.fillStyle="#fff";for(let p of weatherParticles){ctx.beginPath();ctx.arc(p.x,p.y,2,0,Math.PI*2);ctx.fill();}ctx.restore();}else if(currentWeather==="CLOUDY"){ctx.fillStyle="rgba(70,75,90,0.22)";ctx.fillRect(0,0,canvas.width,canvas.height);}}
+
+            function setSeed(s){if(typeof s==='string'){let h=0;for(let i=0;i<s.length;i++)h=((h<<5)-h)+s.charCodeAt(i),h|=0;rng.seed=h||1;}else rng.seed=s||1;}
+            function random(){let t=rng.seed+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;}
+            function randomInt(min,max){return Math.floor(random()*(max-min+1))+min;}
+            function randomGrassTexIndex(){const r=random();if(r<0.1)return 1;else if(r<0.2)return 4;else if(r<0.46666)return 0;else if(r<0.73333)return 2;else return 3;}
+            function randomTilledTexIndex(){const arr = [0,1,3,4]; return arr[randomInt(0,3)];}
+            function generateTileForExpansion(){let r=random();if(r<0.82)return TILE.GRASS;else if(r<0.94)return TILE.STONE;else return TILE.WATER;}
+            function generateNewTiles(count){let a=[];for(let i=0;i<count;i++)a.push(generateTileForExpansion());return a;}
+            function generateGrassTexInArea(rs,re,cs,ce){for(let r=rs;r<re;r++)for(let c=cs;c<ce;c++){if(map[r][c]===TILE.GRASS)grassTex[r][c]=randomGrassTexIndex();}}
+            function initGrassTex(){grassTex=Array(ROWS).fill().map(()=>Array(COLS).fill(0));generateGrassTexInArea(0,ROWS,0,COLS);}
+            function initTilledTex(){tilledTex=Array(ROWS).fill().map(()=>Array(COLS).fill(0));}
+            function generateTreesInArea(rs,re,cs,ce){let attempts=0,maxAtt=(re-rs)*(ce-cs)*2,target=Math.floor(((re-rs)*(ce-cs))/28)+1,planted=0;while(planted<target&&attempts<maxAtt){let r=randomInt(rs,re-1),c=randomInt(cs,ce-1),can=true;for(let[dr,dc]of[[0,0],[-1,0],[0,-1],[0,1]]){let nr=r+dr,nc=c+dc;if(nr<0||nr>=ROWS||nc<0||nc>=COLS||map[nr][nc]!==TILE.GRASS){can=false;break;}}if(can){map[r][c]=TILE.TREE_TRUNK;map[r-1][c]=TILE.LEAVES;map[r][c-1]=TILE.LEAVES;map[r][c+1]=TILE.LEAVES;trees.push({trunkRow:r,trunkCol:c,texVariant:randomInt(0,3)});planted++;}attempts++;}}
+            function initDigRemaining(){digRemaining=Array(ROWS).fill().map(()=>Array(COLS).fill(0));for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)digRemaining[r][c]=randomInt(55,62);}
+            function ensureDigRemainingSize(){while(digRemaining.length<ROWS)digRemaining.push(Array(COLS).fill(randomInt(55,62)));if(digRemaining.length>ROWS)digRemaining=digRemaining.slice(0,ROWS);for(let r=0;r<ROWS;r++){if(!digRemaining[r])digRemaining[r]=Array(COLS).fill(randomInt(55,62));while(digRemaining[r].length<COLS)digRemaining[r].push(randomInt(55,62));if(digRemaining[r].length>COLS)digRemaining[r]=digRemaining[r].slice(0,COLS);}}
+            function ensureTilledTexSize(){while(tilledTex.length<ROWS)tilledTex.push(Array(COLS).fill(0));if(tilledTex.length>ROWS)tilledTex=tilledTex.slice(0,ROWS);for(let r=0;r<ROWS;r++){if(!tilledTex[r])tilledTex[r]=Array(COLS).fill(0);while(tilledTex[r].length<COLS)tilledTex[r].push(0);if(tilledTex[r].length>COLS)tilledTex[r]=tilledTex[r].slice(0,COLS);}}
+            function createTreeAt(tr,trc){const pos=[[0,0],[-1,0],[0,-1],[0,1]];for(let[dr,dc]of pos){let r=tr+dr,c=trc+dc;if(r<0||r>=ROWS||c<0||c>=COLS||map[r][c]!==TILE.GRASS)return false;}map[tr][trc]=TILE.TREE_TRUNK;map[tr-1][trc]=TILE.LEAVES;map[tr][trc-1]=TILE.LEAVES;map[tr][trc+1]=TILE.LEAVES;trees.push({trunkRow:tr,trunkCol:trc,texVariant:randomInt(0,3)});return true;}
+            function findTreeByTile(r,c){for(let t of trees){let tr=t.trunkRow,tc=t.trunkCol;if((r===tr&&c===tc)||(r===tr-1&&c===tc)||(r===tr&&c===tc-1)||(r===tr&&c===tc+1))return t;}return null;}
+            function repairMapConsistency(){while(map.length<ROWS){map.push(Array(COLS).fill(TILE.GRASS));cropTimer.push(Array(COLS).fill(0));grassTex.push(Array(COLS).fill(0));tilledTex.push(Array(COLS).fill(0));}if(map.length>ROWS){map=map.slice(0,ROWS);cropTimer=cropTimer.slice(0,ROWS);grassTex=grassTex.slice(0,ROWS);tilledTex=tilledTex.slice(0,ROWS);}for(let r=0;r<ROWS;r++){if(!map[r])map[r]=Array(COLS).fill(TILE.GRASS);if(!cropTimer[r])cropTimer[r]=Array(COLS).fill(0);if(!grassTex[r])grassTex[r]=Array(COLS).fill(0);if(!tilledTex[r])tilledTex[r]=Array(COLS).fill(0);while(map[r].length<COLS)map[r].push(TILE.GRASS);while(cropTimer[r].length<COLS)cropTimer[r].push(0);while(grassTex[r].length<COLS)grassTex[r].push(0);while(tilledTex[r].length<COLS)tilledTex[r].push(0);if(map[r].length>COLS)map[r]=map[r].slice(0,COLS);if(cropTimer[r].length>COLS)cropTimer[r]=cropTimer[r].slice(0,COLS);if(grassTex[r].length>COLS)grassTex[r]=grassTex[r].slice(0,COLS);if(tilledTex[r].length>COLS)tilledTex[r]=tilledTex[r].slice(0,COLS);}trees=trees.filter(t=>t.trunkRow<ROWS&&t.trunkCol<COLS&&map[t.trunkRow][t.trunkCol]===TILE.TREE_TRUNK);ensureDigRemainingSize();ensureTilledTexSize();}
+            function updateMineEntrancesOnExpand(dir,count){for(let i=0;i<mineEntrancePositions.length;i++){let p=mineEntrancePositions[i];if(dir==='left')p.c+=count;else if(dir==='up')p.r+=count;}}
+            function ensureMineEntrancesForRegion(rowStart,rowEnd,colStart,colEnd){const startBR=Math.floor(rowStart/MINE_CHUNK_SIZE),endBR=Math.floor((rowEnd-1)/MINE_CHUNK_SIZE);const startBC=Math.floor(colStart/MINE_CHUNK_SIZE),endBC=Math.floor((colEnd-1)/MINE_CHUNK_SIZE);for(let br=startBR;br<=endBR;br++){for(let bc=startBC;bc<=endBC;bc++){const has=mineEntrancePositions.some(p=>Math.floor(p.r/MINE_CHUNK_SIZE)===br&&Math.floor(p.c/MINE_CHUNK_SIZE)===bc);if(!has){const bsR=br*MINE_CHUNK_SIZE,bsC=bc*MINE_CHUNK_SIZE;const beR=Math.min(ROWS,(br+1)*MINE_CHUNK_SIZE),beC=Math.min(COLS,(bc+1)*MINE_CHUNK_SIZE);const candidates=[];for(let r=Math.max(0,bsR);r<beR;r++)for(let c=Math.max(0,bsC);c<beC;c++)if(map[r][c]===TILE.GRASS)candidates.push({r,c});if(candidates.length>0){const ch=candidates[Math.floor(random()*candidates.length)];map[ch.r][ch.c]=TILE.MINE_ENTRANCE;mineEntrancePositions.push({r:ch.r,c:ch.c});}}}}}
+            function expandMap(dir,count=1){if(count<=0)return;if(dir==='left'){for(let r=0;r<ROWS;r++){let nt=generateNewTiles(count);map[r]=[...nt,...map[r]];cropTimer[r]=[...Array(count).fill(0),...cropTimer[r]];grassTex[r]=[...Array(count).fill(0),...grassTex[r]];tilledTex[r]=[...Array(count).fill(0),...tilledTex[r]];}COLS+=count;playerX+=count*32;houseOffsetX+=count;for(let t of trees)t.trunkCol+=count;for(let r=0;r<ROWS;r++)digRemaining[r]=[...Array(count).fill(randomInt(55,62)),...digRemaining[r]];updateMineEntrancesOnExpand('left',count);repairMapConsistency();generateGrassTexInArea(0,ROWS,0,count);generateTreesInArea(0,ROWS,0,count);ensureMineEntrancesForRegion(0,ROWS,0,count);}else if(dir==='right'){let oldCols=COLS;for(let r=0;r<ROWS;r++){let nt=generateNewTiles(count);map[r]=[...map[r],...nt];cropTimer[r]=[...cropTimer[r],...Array(count).fill(0)];grassTex[r]=[...grassTex[r],...Array(count).fill(0)];tilledTex[r]=[...tilledTex[r],...Array(count).fill(0)];}COLS+=count;for(let r=0;r<ROWS;r++)digRemaining[r]=[...digRemaining[r],...Array(count).fill(randomInt(55,62))];repairMapConsistency();generateGrassTexInArea(0,ROWS,oldCols,COLS);generateTreesInArea(0,ROWS,oldCols,COLS);ensureMineEntrancesForRegion(0,ROWS,oldCols,COLS);}else if(dir==='up'){for(let i=0;i<count;i++){map.unshift(generateNewTiles(COLS));cropTimer.unshift(Array(COLS).fill(0));grassTex.unshift(Array(COLS).fill(0));tilledTex.unshift(Array(COLS).fill(0));}ROWS+=count;playerY+=count*32;houseOffsetY+=count;for(let t of trees)t.trunkRow+=count;for(let i=0;i<count;i++)digRemaining.unshift(Array(COLS).fill(randomInt(55,62)));updateMineEntrancesOnExpand('up',count);repairMapConsistency();generateGrassTexInArea(0,count,0,COLS);generateTreesInArea(0,count,0,COLS);ensureMineEntrancesForRegion(0,count,0,COLS);}else if(dir==='down'){let oldRows=ROWS;for(let i=0;i<count;i++){map.push(generateNewTiles(COLS));cropTimer.push(Array(COLS).fill(0));grassTex.push(Array(COLS).fill(0));tilledTex.push(Array(COLS).fill(0));}ROWS+=count;for(let i=0;i<count;i++)digRemaining.push(Array(COLS).fill(randomInt(55,62)));repairMapConsistency();generateGrassTexInArea(oldRows,ROWS,0,COLS);generateTreesInArea(oldRows,ROWS,0,COLS);ensureMineEntrancesForRegion(oldRows,ROWS,0,COLS);}}
+            function ensureMapBuffer(){if(isUnderground)return;let expanded=true,maxIter=12;while(expanded&&maxIter-->0){expanded=false;if(playerX<PREGEN_DISTANCE){let need=Math.ceil((PREGEN_DISTANCE-playerX)/32);if(need>0){expandMap('left',need);expanded=true;}}if(COLS*32-playerX<PREGEN_DISTANCE){let need=Math.ceil((PREGEN_DISTANCE-(COLS*32-playerX))/32);if(need>0){expandMap('right',need);expanded=true;}}if(playerY<PREGEN_DISTANCE){let need=Math.ceil((PREGEN_DISTANCE-playerY)/32);if(need>0){expandMap('up',need);expanded=true;}}if(ROWS*32-playerY<PREGEN_DISTANCE){let need=Math.ceil((PREGEN_DISTANCE-(ROWS*32-playerY))/32);if(need>0){expandMap('down',need);expanded=true;}}}repairMapConsistency();}
+            function initStaticTerrain(){for(let r=2;r<=6;r++)for(let c=4;c<=8;c++){let isEdge=(r===2||r===6||c===4||c===8),isDoor=(r===6&&(c===6||c===7));if(isDoor)map[r][c]=TILE.FLOOR;else if(isEdge)map[r][c]=TILE.WALL;else map[r][c]=TILE.FLOOR;}[[15,2],[16,3],[17,2],[16,2],[18,3],[17,4]].forEach(([r,c])=>{if(r<ROWS&&c<COLS)map[r][c]=TILE.WATER;});if(ROWS>3&&COLS>7){map[3][6]=TILE.BED;map[3][7]=TILE.BED;}if(ROWS>7&&COLS>6){map[7][6]=TILE.MINE_ENTRANCE;mineEntrancePositions.push({r:7,c:6});}}
+            function generateMineLevel(level){mineRows=20;mineCols=20;mineMap=Array(mineRows).fill().map(()=>Array(mineCols).fill(TILE.MINE_WALL));const rooms=4+Math.floor(level/3);for(let i=0;i<rooms;i++){const roomW=4+Math.floor(random()*6),roomH=3+Math.floor(random()*5);const rx=Math.floor(random()*(mineCols-roomW-2))+1,ry=Math.floor(random()*(mineRows-roomH-2))+1;for(let r=ry;r<ry+roomH;r++)for(let c=rx;c<rx+roomW;c++)mineMap[r][c]=TILE.MINE_FLOOR;}for(let i=0;i<rooms-1;i++){const r1=getRoomCenter(i,rooms),r2=getRoomCenter(i+1,rooms);if(r1&&r2)carveCorridor(r1,r2);}for(let r=0;r<mineRows;r++)for(let c=0;c<mineCols;c++)if(mineMap[r][c]===TILE.MINE_FLOOR&&random()<0.2)mineMap[r][c]=TILE.ORE_VEIN;placeStairs(level);}
+            function getRoomCenter(i,total){const ft=[];for(let r=0;r<mineRows;r++)for(let c=0;c<mineCols;c++)if(mineMap[r][c]===TILE.MINE_FLOOR)ft.push({r,c});if(ft.length===0)return null;const idx=Math.floor(i*ft.length/total);return ft[idx]||ft[0];}
+            function carveCorridor(a,b){let x=a.c,y=a.r;while(x!==b.c){if(y>=0&&y<mineRows&&x>=0&&x<mineCols)mineMap[y][x]=TILE.MINE_FLOOR;x+=(b.c>x)?1:-1;}while(y!==b.r){if(y>=0&&y<mineRows&&x>=0&&x<mineCols)mineMap[y][x]=TILE.MINE_FLOOR;y+=(b.r>y)?1:-1;}if(y>=0&&y<mineRows&&x>=0&&x<mineCols)mineMap[y][x]=TILE.MINE_FLOOR;}
+            function placeStairs(level){let upPlaced=false,downPlaced=false;for(let r=1;r<mineRows-1;r++){for(let c=1;c<mineCols-1;c++){if(mineMap[r][c]===TILE.MINE_FLOOR){if(!upPlaced&&(level>1||r>mineRows/2)){mineMap[r][c]=TILE.STAIRS_UP;upPlaced=true;}else if(!downPlaced&&(r<mineRows/2||level===1)){mineMap[r][c]=TILE.STAIRS_DOWN;downPlaced=true;}if(upPlaced&&downPlaced)return;}}}}
+            function ensurePlayerOnFloor(){const cm=isUnderground?mineMap:map;const rows=isUnderground?mineRows:ROWS;const cols=isUnderground?mineCols:COLS;const pr=Math.floor(playerY/32),pc=Math.floor(playerX/32);for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const nr=pr+dr,nc=pc+dc;if(nr>=0&&nr<rows&&nc>=0&&nc<cols&&cm[nr][nc]===TILE.MINE_WALL)cm[nr][nc]=TILE.MINE_FLOOR;}}
+            function ensureEscapePath(pr,pc){const directions=[[0,1],[0,-1],[1,0],[-1,0]];for(let[dr,dc]of directions){let r=pr+dr*2;let c=pc+dc*2;let steps=0;while(steps<10&&r>=0&&r<mineRows&&c>=0&&c<mineCols){if(mineMap[r][c]===TILE.MINE_FLOOR||mineMap[r][c]===TILE.STAIRS_UP||mineMap[r][c]===TILE.STAIRS_DOWN){return;}mineMap[r][c]=TILE.MINE_FLOOR;r+=dr;c+=dc;steps++;}}}
+            function enterMine(){isUnderground=true;mineLevel=1;generateMineLevel(mineLevel);playerX=(mineCols/2)*32+16;playerY=(mineRows-2)*32+16;ensurePlayerOnFloor();const pr=Math.floor(playerY/32),pc=Math.floor(playerX/32);ensureEscapePath(pr,pc);showMessage('⛏️ 进入矿洞第 '+mineLevel+' 层');startMusic('mine');}
+            function leaveMine(){isUnderground=false;playerX=(6+houseOffsetX)*32+16;playerY=(7+houseOffsetY)*32+16;showMessage('🏠 返回地面');startMusic('ground');}
+            function goDownLevel(){mineLevel++;generateMineLevel(mineLevel);playerX=(mineCols/2)*32+16;playerY=2*32+16;ensurePlayerOnFloor();const pr=Math.floor(playerY/32),pc=Math.floor(playerX/32);ensureEscapePath(pr,pc);showMessage('⬇️ 深入矿洞第 '+mineLevel+' 层');}
+            function goUpLevel(){if(mineLevel<=1)leaveMine();else{mineLevel--;generateMineLevel(mineLevel);playerX=(mineCols/2)*32+16;playerY=(mineRows-2)*32+16;ensurePlayerOnFloor();const pr=Math.floor(playerY/32),pc=Math.floor(playerX/32);ensureEscapePath(pr,pc);showMessage('⬆️ 返回矿洞第 '+mineLevel+' 层');}}
+            function placeRandomResources(){let avail=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){if(r>=2&&r<=6&&c>=4&&c<=8)continue;let isPond=(r===15&&c===2)||(r===16&&c===3)||(r===17&&c===2)||(r===16&&c===2)||(r===18&&c===3)||(r===17&&c===4);if(!isPond&&map[r][c]===TILE.GRASS)avail.push([r,c]);}let treePlaced=0,attempts=0;while(treePlaced<14&&attempts<220&&avail.length>0){let idx=randomInt(0,avail.length-1),[r,c]=avail[idx];if(createTreeAt(r,c)){treePlaced++;let rem=[[0,0],[-1,0],[0,-1],[0,1]];for(let[dr,dc]of rem){let rr=r+dr,cc=c+dc;for(let i=0;i<avail.length;i++){if(avail[i][0]===rr&&avail[i][1]===cc){avail.splice(i,1);i--;}}}}attempts++;}for(let i=0;i<6&&avail.length;i++){let idx=randomInt(0,avail.length-1),[r,c]=avail[idx];map[r][c]=TILE.STONE;avail.splice(idx,1);}}
+            function initMapWithSeed(){map=Array(ROWS).fill().map(()=>Array(COLS).fill(TILE.GRASS));cropTimer=Array(ROWS).fill().map(()=>Array(COLS).fill(0));grassTex=Array(ROWS).fill().map(()=>Array(COLS).fill(0));tilledTex=Array(ROWS).fill().map(()=>Array(COLS).fill(0));trees=[];mineEntrancePositions=[];initStaticTerrain();placeRandomResources();repairMapConsistency();initDigRemaining();generateGrassTexInArea(0,ROWS,0,COLS);ensureMineEntrancesForRegion(0,ROWS,0,COLS);}
+
+            let playerX=6*32+16,playerY=6*32+16;const PLAYER_W=20,PLAYER_H=28,SPEED=2.9,SPRINT_SPEED=5.2;
+            let energy=135,MAX_ENERGY=200,wateringCanWater=0,MAX_WATER=12;
+            let keys={w:false,a:false,s:false,d:false};
+            let showInventory=false,currentSlot=0,MAX_INV_SLOTS=15;
+            let inventory=Array(MAX_INV_SLOTS).fill(null),selectedInventoryIndex=-1;
+            let customToolSlotItem = null;
+
+            const ITEMS={0:{name:'石头',emoji:'⛰️'},1:{name:'原木',emoji:'🪵'},2:{name:'鱼',emoji:'🐟'},3:{name:'防风草种子',emoji:'🌱'},4:{name:'防风草',emoji:'🥕'},5:{name:'苹果',emoji:'🍎'},6:{name:'铜矿石',emoji:'🟤'},7:{name:'铁矿石',emoji:'⚙️'},8:{name:'金矿石',emoji:'⭐'},9:{name:'钻石',emoji:'💎'},10:{name:'木板',emoji:'🟫'},11:{name:'土豆种子',emoji:'🥔🌱'},12:{name:'土豆',emoji:'🥔'},13:{name:'番茄种子',emoji:'🍅🌱'},14:{name:'番茄',emoji:'🍅'},15:{name:'蓝莓种子',emoji:'🫐🌱'},16:{name:'蓝莓',emoji:'🫐'},17:{name:'玉米种子',emoji:'🌽🌱'},18:{name:'玉米',emoji:'🌽'},19:{name:'铁锭',emoji:'🔩'},20:{name:'铜锭',emoji:'🟠'}};
+            const TOOLS=[{icon:"⛏️",name:"镐"},{icon:"⚒️",name:"锄头"},{icon:"💧",name:"水壶"},{icon:"",name:"空格"},{icon:"🪓",name:"斧头"},{icon:"🎣",name:"鱼竿"},{icon:"⛰️",name:"石头"}];
+
+            let notifications=[],floatingTexts=[],currentMessage=null,messageTimer=0;
+            const SEASONS=["春","夏","秋","冬"],SEASON_ICONS=["🌸","☀️","🍂","❄️"];
+            let seasonIndex=0,gameDay=1;const DAYS_PER_SEASON=28;
+            let gameHour=6,gameMinute=0,isPM=false,lastTimestamp=null;const MINUTES_PER_SEC=1.4286;
+            let cameraX=0,cameraY=0;
+            let isSprinting=false,sprintStamina=100;const MAX_SPRINT_STAMINA=100,STAMINA_CONSUME_PER_HALF_TILE=2.5,STAMINA_REGEN_PER_SEC=0.5;
+            let showSprintBar=false,sprintBarHideTimer=0;
+            let showSleepConfirm=false,sleepConfirmBtns=null;
+            let showMineExitConfirm=false,mineExitConfirmBtns=null;
+            let craftGrid=[null,null,null,null],craftProgress=0;const CRAFT_TIME=1200;let isCrafting=false,craftOutputItem=null;
+            let playerMoving=false;let playerDirection='down';let walkAnimTimer=0;const WALK_FRAME_DURATION=150;let stopAnimProgress=0;const STOP_ANIM_DURATION=120;let lastLegOffset=0;
+            let toolSwitchMessage=null;let toolSwitchTimer=0;
+
+            // 拖拽状态
+            let dragState = {
+                active: false,
+                item: null,
+                sourceType: null,
+                sourceIndex: -1,
+                startX: 0,
+                startY: 0,
+                currentX: 0,
+                currentY: 0
+            };
+            let dragJustFinished = false;
+
+            function getTooltipTextFromMouse(sx,sy){const rect=canvas.getBoundingClientRect();const cx=(sx-rect.left)*(canvas.width/rect.width);const cy=(sy-rect.top)*(canvas.height/rect.height);const wx=cx+cameraX,wy=cy+cameraY;const col=Math.floor(wx/32),row=Math.floor(wy/32);const currentMap=isUnderground?mineMap:map;const rows=isUnderground?mineRows:ROWS;const cols=isUnderground?mineCols:COLS;if(row<0||row>=rows||col<0||col>=cols)return null;const t=currentMap[row][col];const tileNames={[TILE.GRASS]:'草地',[TILE.WATER]:'水',[TILE.STONE]:'石头',[TILE.WALL]:'墙壁',[TILE.FLOOR]:'地板',[TILE.TILLED]:'耕地',[TILE.TILLED_WATERED]:'湿润耕地',[TILE.WOOD_BLOCK]:'木块',[TILE.ORE_VEIN]:'矿脉',[TILE.BED]:'床',[TILE.MINE_ENTRANCE]:'矿洞入口',[TILE.MINE_WALL]:'矿壁',[TILE.MINE_FLOOR]:'矿道',[TILE.STAIRS_UP]:'上行楼梯',[TILE.STAIRS_DOWN]:'下行楼梯'};if(tileNames[t])return tileNames[t];if(t===TILE.TREE_TRUNK)return'树干';if(t===TILE.LEAVES)return'树叶';const cfg=getCropConfigByTile(t);if(cfg){if(cfg.tileHarvest===t)return cfg.name+' (可收获)';if(cfg.tileWatered===t)return cfg.name+' (已浇水)';if(cfg.tileCrop===t)return cfg.name+' (生长中)';}return null;}
+            function updateTooltip(e){const text=getTooltipTextFromMouse(e.clientX,e.clientY);if(text){tooltipDiv.innerHTML=text;tooltipDiv.style.left=(e.clientX+14)+'px';tooltipDiv.style.top=(e.clientY+14)+'px';tooltipDiv.classList.remove('hidden');}else tooltipDiv.classList.add('hidden');}
+            function hideTooltip(){tooltipDiv.classList.add('hidden');}
+            function getInventoryTooltipFromMouse(e){const rect=canvas.getBoundingClientRect();const sx=(e.clientX-rect.left)*(canvas.width/rect.width);const sy=(e.clientY-rect.top)*(canvas.height/rect.height);const px=(canvas.width-440)/2,py=(canvas.height-320)/2;const cols=5,slotW=48,slotH=48,startX=px+28,startY=py+65;for(let i=0;i<MAX_INV_SLOTS;i++){let r=Math.floor(i/cols),c=i%cols;let x=startX+c*48,y=startY+r*48;if(sx>=x&&sx<=x+slotW&&sy>=y&&sy<=y+slotH){let item=inventory[i];if(item){const info=ITEMS[item.id];return (info?.emoji||'📦')+' '+(info?.name||'物品')+' x'+item.count;}}}const cgx=px+300,cgy=py+65,cgSize=26,cgGap=4;for(let row=0;row<2;row++)for(let col=0;col<2;col++){let cx=cgx+col*(cgSize+cgGap),cy=cgy+row*(cgSize+cgGap);if(sx>=cx&&sx<=cx+cgSize&&sy>=cy&&sy<=cy+cgSize){let idx=row*2+col;if(craftGrid[idx]){const info=ITEMS[craftGrid[idx].id];return (info?.emoji||'📦')+' '+(info?.name||'物品');}}}const outX=cgx+8,outY=cgy+65,outSize=34;if(sx>=outX&&sx<=outX+outSize&&sy>=outY&&sy<=outY+outSize&&craftOutputItem){const info=ITEMS[craftOutputItem.id];return (info?.emoji||'📦')+' '+(info?.name||'物品');}return null;}
+
+            function updateDateDisplay(){const emojis=['🌸','☀️','🍂','❄️'];const imgArray=[springImg,summerImg,fallImg,winterImg];const img=imgArray[seasonIndex];let iconHTML;if(imgReady(img)){iconHTML='<img src="'+img.src+'" style="width:20px;height:20px;vertical-align:middle;display:inline-block;">';}else{iconHTML=emojis[seasonIndex];}document.getElementById('dateDisplay').innerHTML=iconHTML+' '+SEASONS[seasonIndex]+' '+gameDay+'日';}
+            function getFormattedTime(){let h12=gameHour%12||12;return (gameHour>=6&&gameHour<18?'☀️':'🌙')+' '+h12+':'+String(gameMinute).padStart(2,'0')+' '+(isPM?'pm':'am');}
+            function updateTimeDisplay(){document.getElementById('gameTimeDisplay').textContent=getFormattedTime();}
+            function addDays(days){for(let i=0;i<days;i++){gameDay++;if(gameDay>DAYS_PER_SEASON){gameDay=1;seasonIndex=(seasonIndex+1)%4;}rollNewWeather();}updateDateDisplay();}
+            function advanceTime(deltaMs){let mins=(deltaMs/1000)*MINUTES_PER_SEC;let total=gameHour*60+gameMinute+mins;let extraDays=Math.floor(total/1440);total%=1440;if(extraDays>0)addDays(extraDays);gameHour=Math.floor(total/60)%24;gameMinute=Math.floor(total%60);isPM=gameHour>=12;updateTimeDisplay();}
+            function updateEnergyUI(){document.querySelector('.energy-fill').style.width=(energy/MAX_ENERGY)*100+'%';document.getElementById('energyText').innerText=Math.floor(energy)+'/'+MAX_ENERGY;}
+            function addItemToInventory(id,amt=1){for(let i=0;i<MAX_INV_SLOTS;i++)if(inventory[i]&&inventory[i].id===id){inventory[i].count+=amt;addNotification(id,amt);return true;}for(let i=0;i<MAX_INV_SLOTS;i++)if(!inventory[i]){inventory[i]={id,count:amt};addNotification(id,amt);return true;}showMessage("背包已满!");return false;}
+            function removeItemFromInventory(index,amount=1){if(!inventory[index])return false;let item=inventory[index];if(item.count>amount)item.count-=amount;else{inventory[index]=null;if(selectedInventoryIndex===index)selectedInventoryIndex=-1;}return true;}
+            function addNotification(id,amt){for(let n of notifications)if(n.itemId===id){n.amount+=amt;n.timer=120;return;}notifications.push({itemId:id,amount:amt,timer:120});}
+            function showMessage(msg){currentMessage=msg;messageTimer=100;}
+            function addFloatingText(txt,wx,wy,color='#ffaa66'){floatingTexts.push({worldX:wx,worldY:wy,text:txt,color,timer:55,dy:-1.2});}
+            function isSolid(t){return t===TILE.WATER||t===TILE.TREE_TRUNK||t===TILE.STONE||t===TILE.WALL||t===TILE.WOOD_BLOCK||t===TILE.BED||t===TILE.MINE_WALL;}
+
+            function getTileCollisionRect(r, c, tile) {
+                const x = c * 32;
+                const y = r * 32;
+                if (tile === TILE.TREE_TRUNK) {
+                    return { x: x + 10, y: y + 8, w: 12, h: 24 };
+                }
+                return { x: x, y: y, w: 32, h: 32 };
+            }
+
+            function playerCollides(px, py) {
+                const cm = isUnderground ? mineMap : map;
+                const rows = isUnderground ? mineRows : ROWS;
+                const cols = isUnderground ? mineCols : COLS;
+                let left = px - PLAYER_W / 2,
+                    top = py - PLAYER_H / 2 - 4,
+                    right = left + PLAYER_W,
+                    bottom = top + PLAYER_H;
+                let minC = Math.max(0, Math.floor(left / 32)),
+                    maxC = Math.min(cols - 1, Math.floor(right / 32));
+                let minR = Math.max(0, Math.floor(top / 32)),
+                    maxR = Math.min(rows - 1, Math.floor(bottom / 32));
+                for (let r = minR; r <= maxR; r++) {
+                    for (let c = minC; c <= maxC; c++) {
+                        let tile = cm[r][c];
+                        if (!isSolid(tile)) continue;
+                        let rect = getTileCollisionRect(r, c, tile);
+                        if (rect.x < right && rect.x + rect.w > left &&
+                            rect.y < bottom && rect.y + rect.h > top) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            function tryMove(dx,dy){const rows=isUnderground?mineRows:ROWS;const cols=isUnderground?mineCols:COLS;let nx=playerX+dx,ny=playerY+dy;nx=Math.min(cols*32-PLAYER_W/2,Math.max(PLAYER_W/2,nx));ny=Math.min(rows*32-PLAYER_H/2+4,Math.max(PLAYER_H/2+4,ny));if(!playerCollides(nx,playerY))playerX=nx;if(!playerCollides(playerX,ny))playerY=ny;if(!isUnderground)ensureMapBuffer();}
+            function updateCamera(){const rows=isUnderground?mineRows:ROWS;const cols=isUnderground?mineCols:COLS;cameraX=playerX-canvas.width/2;cameraY=playerY-canvas.height/2;cameraX=Math.min(Math.max(cameraX,-64),cols*32-canvas.width+64);cameraY=Math.min(Math.max(cameraY,-64),rows*32-canvas.height+64);}
+            function isTreeAnimating(tr,tc){return treeAnimations.some(a=>a.trunkRow===tr&&a.trunkCol===tc);}
+            function updateTreeAnimations(){for(let i=treeAnimations.length-1;i>=0;i--){const anim=treeAnimations[i];anim.progress+=0.04;if(anim.particles)for(let j=anim.particles.length-1;j>=0;j--){const p=anim.particles[j];p.vy+=0.15;p.x+=p.vx;p.y+=p.vy;p.life--;if(p.life<=0)anim.particles.splice(j,1);}if(anim.progress>=1){const{trunkRow,trunkCol}=anim;const idx=trees.findIndex(t=>t.trunkRow===trunkRow&&t.trunkCol===trunkCol);if(idx!==-1){map[trunkRow][trunkCol]=TILE.GRASS;if(trunkRow-1>=0)map[trunkRow-1][trunkCol]=TILE.GRASS;if(trunkCol-1>=0)map[trunkRow][trunkCol-1]=TILE.GRASS;if(trunkCol+1<COLS)map[trunkRow][trunkCol+1]=TILE.GRASS;trees.splice(idx,1);addItemToInventory(1,2+randomInt(0,3));if(random()<0.3)addItemToInventory(5,1);showMessage('砍倒一棵树 +🪵');}treeAnimations.splice(i,1);}}}
+
+            function drawTilledTile(x, y, texIndex, isWatered) {
+                if (texIndex === 2) texIndex = 0;
+                const baseColor = isWatered ? '#5a3a1e' : '#6b4a2b';
+                const lineColor = isWatered ? '#3b2510' : '#4a301e';
+                const pebbleColor = '#9e8b7a';
+                const darkSpot = '#2e1e0f';
+                const tinyPebble = '#b0a090';
+                ctx.fillStyle = baseColor;
+                ctx.fillRect(x, y, 32, 32);
+                ctx.fillStyle = lineColor;
+                if (texIndex === 0) {
+                    for (let i = 0; i < 3; i++) ctx.fillRect(x + 5 + i * 9, y, 3, 32);
+                    ctx.fillStyle = pebbleColor;
+                    ctx.fillRect(x+2, y+4, 2, 1); ctx.fillRect(x+25, y+22, 2, 2);
+                    ctx.fillRect(x+12, y+26, 1, 1); ctx.fillRect(x+20, y+6, 2, 1);
+                    ctx.fillStyle = tinyPebble;
+                    ctx.fillRect(x+7, y+12, 1, 1); ctx.fillRect(x+18, y+28, 1, 1);
+                    ctx.fillRect(x+22, y+10, 1, 1); ctx.fillRect(x+4, y+18, 1, 1);
+                } else if (texIndex === 1) {
+                    for (let i = 0; i < 2; i++) ctx.fillRect(x, y + 6 + i * 14, 32, 3);
+                    ctx.fillStyle = '#6b4e3d';
+                    ctx.fillRect(x+4, y+2, 8, 6); ctx.fillRect(x+20, y+18, 10, 8);
+                    ctx.fillStyle = pebbleColor;
+                    ctx.fillRect(x+2, y+24, 2, 2); ctx.fillRect(x+26, y+8, 2, 1);
+                    ctx.fillStyle = tinyPebble;
+                    ctx.fillRect(x+10, y+10, 1, 1); ctx.fillRect(x+22, y+26, 1, 1);
+                    ctx.fillRect(x+6, y+20, 1, 1); ctx.fillRect(x+28, y+14, 1, 1);
+                } else if (texIndex === 3) {
+                    ctx.fillStyle = pebbleColor;
+                    ctx.fillRect(x+3, y+3, 3, 2); ctx.fillRect(x+24, y+8, 3, 3);
+                    ctx.fillRect(x+10, y+22, 2, 3); ctx.fillRect(x+20, y+24, 3, 2);
+                    ctx.fillStyle = '#4a3628';
+                    ctx.fillRect(x+5, y+5, 1, 1); ctx.fillRect(x+26, y+10, 1, 1);
+                    ctx.fillRect(x+12, y+24, 1, 1); ctx.fillRect(x+22, y+26, 1, 1);
+                    ctx.fillStyle = darkSpot;
+                    ctx.fillRect(x+14, y+12, 4, 3); ctx.fillRect(x+2, y+26, 6, 4);
+                    ctx.fillStyle = tinyPebble;
+                    ctx.fillRect(x+8, y+8, 1, 1); ctx.fillRect(x+18, y+18, 1, 1);
+                    ctx.fillRect(x+28, y+4, 1, 1); ctx.fillRect(x+4, y+28, 1, 1);
+                } else {
+                    for (let i = -4; i < 35; i += 7) ctx.fillRect(x + i, y + 2, 3, 28);
+                    ctx.fillStyle = '#38281a';
+                    ctx.fillRect(x+6, y+8, 6, 2); ctx.fillRect(x+16, y+20, 8, 2);
+                    ctx.fillRect(x+2, y+18, 3, 10); ctx.fillRect(x+26, y+6, 4, 12);
+                    ctx.fillStyle = pebbleColor;
+                    ctx.fillRect(x+10, y+2, 2, 1); ctx.fillRect(x+22, y+28, 2, 1);
+                    ctx.fillStyle = tinyPebble;
+                    ctx.fillRect(x+4, y+14, 1, 1); ctx.fillRect(x+24, y+22, 1, 1);
+                    ctx.fillRect(x+14, y+6, 1, 1); ctx.fillRect(x+18, y+12, 1, 1);
+                }
+                if (isWatered) {
+                    ctx.fillStyle = '#1a4a9a';
+                    ctx.fillRect(x + 5, y + 5, 6, 5);
+                    ctx.fillRect(x + 21, y + 22, 6, 5);
+                    ctx.fillStyle = '#2a6aea';
+                    ctx.fillRect(x + 6, y + 6, 2, 2); ctx.fillRect(x + 22, y + 23, 2, 2);
+                }
+            }
+
+            function drawLeafCluster(ctx,ox,oy){ctx.beginPath();ctx.arc(ox,oy-4,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#4caf50';ctx.beginPath();ctx.arc(ox-4,oy-8,6,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(ox+4,oy-8,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2e7d32';}
+            function drawTreeAnimations(){for(const anim of treeAnimations){const tr=anim.trunkRow,tc=anim.trunkCol;const prog=anim.progress;const dir=anim.direction;const x=tc*32-cameraX,y=tr*32-cameraY;ctx.save();const px=x+16,py=y+32;ctx.translate(px,py);if(prog<0.25){const shake=Math.sin(prog*40)*5*(1-prog/0.25);ctx.rotate(shake*0.1);}else{const fall=(prog-0.25)/0.75;ctx.rotate(dir*fall*Math.PI/2.2);}drawTreeTrunk(0,0,anim.texVariant||0);drawLeafCluster(ctx,0,-24+4);drawLeafCluster(ctx,-12,-4);drawLeafCluster(ctx,12,-4);ctx.restore();if(anim.particles)for(const p of anim.particles){const alpha=Math.min(1,p.life/30);ctx.globalAlpha=alpha;const px=p.x-cameraX,py=p.y-cameraY;ctx.fillStyle='#4caf50';ctx.beginPath();ctx.arc(px,py,2.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2e7d32';ctx.beginPath();ctx.arc(px+1,py+1,1.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}}}
+
+            function drawGrassTile(x,y,texIndex){
+                ctx.fillStyle='#4c8b3a';ctx.fillRect(x,y,32,32);
+                if(texIndex===0){
+                    ctx.fillStyle='#5a9e4b';ctx.fillRect(x+2,y+2,4,2);ctx.fillRect(x+12,y+4,6,3);ctx.fillRect(x+24,y+6,4,2);
+                    ctx.fillRect(x+6,y+12,5,3);ctx.fillRect(x+18,y+16,6,2);ctx.fillRect(x+2,y+22,5,3);ctx.fillRect(x+22,y+24,5,2);
+                    ctx.fillStyle='#8bcd6a';ctx.fillRect(x+10,y+20,3,3);ctx.fillRect(x+16,y+2,2,2);
+                    ctx.fillStyle='#a0a0a0';ctx.fillRect(x+14,y+10,3,3);ctx.fillRect(x+2,y+28,2,2);ctx.fillRect(x+28,y+14,2,2);
+                }else if(texIndex===1){
+                    ctx.fillStyle='#3f7530';ctx.fillRect(x+2,y+4,28,2);ctx.fillRect(x+4,y+18,24,2);ctx.fillRect(x+2,y+26,28,2);
+                    ctx.fillStyle='#69b34c';ctx.fillRect(x+4,y+10,6,4);ctx.fillRect(x+20,y+12,8,4);ctx.fillRect(x+10,y+22,4,3);
+                    ctx.fillStyle='#ffeb3b';ctx.fillRect(x+6,y+14,4,4);
+                    ctx.fillStyle='#ffffff';ctx.fillRect(x+5,y+13,2,2);ctx.fillRect(x+9,y+13,2,2);ctx.fillRect(x+5,y+17,2,2);ctx.fillRect(x+9,y+17,2,2);
+                    ctx.fillStyle='#8bcd6a';ctx.fillRect(x+14,y+6,3,3);ctx.fillRect(x+22,y+26,4,3);
+                }else if(texIndex===2){
+                    ctx.fillStyle='#69b34c';ctx.fillRect(x+4,y+2,6,4);ctx.fillRect(x+20,y+4,8,5);ctx.fillRect(x+10,y+14,6,4);ctx.fillRect(x+2,y+22,5,3);ctx.fillRect(x+24,y+24,6,4);
+                    ctx.fillStyle='#8bcd6a';ctx.fillRect(x+12,y+2,4,2);ctx.fillRect(x+24,y+14,3,3);ctx.fillRect(x+4,y+28,4,3);
+                    ctx.fillStyle='#a0a0a0';ctx.fillRect(x+16,y+10,3,3);ctx.fillRect(x+26,y+26,2,2);
+                    ctx.fillStyle='#5a9e4b';ctx.fillRect(x+6,y+18,3,3);ctx.fillRect(x+18,y+20,4,2);
+                }else if(texIndex===3){
+                    ctx.fillStyle='#79b85c';ctx.fillRect(x+2,y+2,12,12);ctx.fillRect(x+18,y+18,14,12);
+                    ctx.fillStyle='#5a8f42';ctx.fillRect(x+14,y+2,18,12);ctx.fillRect(x+2,y+18,12,14);
+                    ctx.fillStyle='#b5b5b5';ctx.fillRect(x+4,y+4,4,4);ctx.fillRect(x+24,y+22,4,4);
+                    ctx.fillStyle='#6aaf4b';ctx.fillRect(x+2,y+14,8,4);ctx.fillRect(x+18,y+2,10,4);ctx.fillRect(x+14,y+28,10,3);
+                    ctx.fillStyle='#8bcd6a';ctx.fillRect(x+20,y+10,3,3);ctx.fillRect(x+10,y+22,3,3);
+                }else{
+                    ctx.fillStyle='#6aaf4b';ctx.fillRect(x+4,y+4,6,6);ctx.fillRect(x+22,y+8,8,6);ctx.fillRect(x+10,y+18,6,8);ctx.fillRect(x+2,y+24,8,6);
+                    ctx.fillStyle='#8bcd6a';ctx.fillRect(x+2,y+10,4,4);ctx.fillRect(x+18,y+16,6,4);ctx.fillRect(x+26,y+22,4,4);
+                    ctx.fillStyle='#ffeb3b';ctx.fillRect(x+14,y+12,4,4);
+                    ctx.fillStyle='#ffffff';ctx.fillRect(x+13,y+11,2,2);ctx.fillRect(x+17,y+11,2,2);ctx.fillRect(x+13,y+15,2,2);ctx.fillRect(x+17,y+15,2,2);
+                    ctx.fillStyle='#a0a0a0';ctx.fillRect(x+6,y+16,3,3);ctx.fillRect(x+28,y+4,2,2);
+                    ctx.fillStyle='#5a9e4b';ctx.fillRect(x+14,y+24,4,3);ctx.fillRect(x+4,y+28,6,3);
+                }
+                ctx.strokeStyle='rgba(0,0,0,0.08)';ctx.lineWidth=0.5;ctx.strokeRect(x,y,32,32);
+            }
+
+            function drawTreeTrunk(x, y, variant) {
+                ctx.fillStyle = '#6b4c3b'; ctx.fillRect(x + 10, y + 8, 12, 24);
+                if (variant === 0) {
+                    ctx.fillStyle = '#5a3e2e'; ctx.fillRect(x + 10, y + 8, 3, 24);
+                    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 19, y + 8, 3, 24);
+                    ctx.fillStyle = '#7a4e35'; ctx.fillRect(x + 13, y + 12, 1, 8); ctx.fillRect(x + 16, y + 14, 1, 6);
+                    ctx.fillStyle = '#4a301e'; ctx.fillRect(x + 14, y + 24, 4, 2);
+                } else if (variant === 1) {
+                    ctx.fillStyle = '#5a3e2e'; ctx.fillRect(x + 10, y + 8, 2, 24);
+                    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 20, y + 8, 2, 24);
+                    ctx.fillStyle = '#7a4e35'; ctx.fillRect(x + 12, y + 10, 2, 20);
+                    ctx.fillStyle = '#4a301e'; ctx.fillRect(x + 15, y + 20, 4, 4);
+                    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 14, y + 8, 4, 2);
+                } else if (variant === 2) {
+                    ctx.fillStyle = '#5a3e2e'; ctx.fillRect(x + 11, y + 8, 2, 24);
+                    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 19, y + 8, 2, 24);
+                    ctx.fillStyle = '#7a4e35'; ctx.fillRect(x + 14, y + 12, 2, 16);
+                    ctx.fillStyle = '#4a301e'; ctx.fillRect(x + 13, y + 26, 6, 2);
+                    ctx.fillStyle = '#a06e4b'; ctx.fillRect(x + 13, y + 8, 6, 2);
+                } else {
+                    ctx.fillStyle = '#5a3e2e'; ctx.fillRect(x + 10, y + 8, 4, 24);
+                    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x + 18, y + 8, 4, 24);
+                    ctx.fillStyle = '#7a4e35'; ctx.fillRect(x + 12, y + 14, 2, 12); ctx.fillRect(x + 16, y + 10, 2, 14);
+                    ctx.fillStyle = '#4a301e'; ctx.fillRect(x + 14, y + 22, 4, 4);
+                }
+            }
+
+            function drawTreeLeafCluster(ctx, cx, cy, variant) {
+                if (variant === 0) {
+                    ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(cx, cy - 4, 12, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.arc(cx - 6, cy - 8, 8, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(cx + 6, cy - 8, 8, 0, Math.PI * 2); ctx.fill();
+                } else if (variant === 1) {
+                    ctx.fillStyle = '#1b5e20'; ctx.beginPath(); ctx.arc(cx, cy - 6, 14, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#388e3c'; ctx.beginPath(); ctx.arc(cx - 5, cy - 10, 10, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(cx + 5, cy - 10, 10, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.arc(cx, cy - 4, 6, 0, Math.PI * 2); ctx.fill();
+                } else if (variant === 2) {
+                    ctx.fillStyle = '#33691e'; ctx.beginPath(); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx - 10, cy); ctx.lineTo(cx + 10, cy); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = '#558b2f'; ctx.beginPath(); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx + 8, cy); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = '#689f38'; ctx.beginPath(); ctx.arc(cx, cy - 2, 6, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(cx - 4, cy - 6, 10, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.arc(cx + 4, cy - 10, 8, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#388e3c'; ctx.beginPath(); ctx.arc(cx, cy - 2, 7, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#8bc34a'; ctx.beginPath(); ctx.arc(cx - 6, cy - 2, 5, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+
+            function drawMap(){const cm=isUnderground?mineMap:map;const rows=isUnderground?mineRows:ROWS;const cols=isUnderground?mineCols:COLS;let sc=Math.max(0,Math.floor(cameraX/32)),ec=Math.min(cols,Math.ceil((cameraX+canvas.width)/32));let sr=Math.max(0,Math.floor(cameraY/32)),er=Math.min(rows,Math.ceil((cameraY+canvas.height)/32));for(let r=sr;r<er;r++)for(let c=sc;c<ec;c++){let x=c*32-cameraX,y=r*32-cameraY,t=cm[r][c];if(!isUnderground){if(t===TILE.LEAVES||t===TILE.TREE_TRUNK){let tree=findTreeByTile(r,c);if(tree&&isTreeAnimating(tree.trunkRow,tree.trunkCol))t=TILE.GRASS;}}
+            if(t===TILE.GRASS){if(currentWeather==="SNOW"&&!isUnderground){ctx.fillStyle='#f0f4f8';ctx.fillRect(x,y,32,32);ctx.fillStyle='#d9e2ec';ctx.fillRect(x+4,y+6,5,5);ctx.fillStyle='#c0cdd9';ctx.fillRect(x+20,y+20,8,8);for(let i=0;i<3;i++)ctx.fillRect(x+10+i*6,y+12,2,2);}else{const texIndex=grassTex[r]?grassTex[r][c]:0;drawGrassTile(x,y,texIndex);}}
+            else if(t===TILE.WATER){ctx.fillStyle='#4a7b9c';ctx.fillRect(x,y,32,32);ctx.fillStyle='#6ea8c7';ctx.fillRect(x+6,y+8,8,4);ctx.fillStyle='#add8e6';ctx.fillRect(x+14,y+24,10,3);}
+            else if(t===TILE.STONE){ctx.fillStyle='#7f7f7f';ctx.fillRect(x,y,32,32);ctx.fillStyle='#5f5f5f';ctx.fillRect(x+4,y+4,24,8);ctx.fillStyle='#a0a0a0';ctx.fillRect(x+18,y+20,8,6);}
+            else if(t===TILE.WALL){
+                ctx.fillStyle='#6b4c3b'; ctx.fillRect(x,y,32,32);
+                ctx.fillStyle='#5a3e2e';
+                for(let i=0;i<5;i++) ctx.fillRect(x+2+i*6, y, 4, 32);
+                ctx.fillStyle='#8b5a2b';
+                ctx.fillRect(x, y+4, 32, 2); ctx.fillRect(x, y+14, 32, 2); ctx.fillRect(x, y+24, 32, 2);
+                ctx.fillStyle='#4a301e';
+                ctx.fillRect(x+1, y+5, 1, 1); ctx.fillRect(x+7, y+15, 1, 1); ctx.fillRect(x+13, y+25, 1, 1);
+                ctx.fillRect(x+19, y+5, 1, 1); ctx.fillRect(x+25, y+15, 1, 1); ctx.fillRect(x+31, y+25, 1, 1);
+                ctx.fillStyle='#9e7b5c';
+                ctx.fillRect(x+3, y+10, 2, 1); ctx.fillRect(x+21, y+18, 2, 1);
+                ctx.fillRect(x+9, y+28, 2, 1); ctx.fillRect(x+27, y+8, 2, 1);
+            }
+            else if(t===TILE.FLOOR){
+                if (imgReady(woodFloorImg)) {
+                    ctx.drawImage(woodFloorImg, x, y, 32, 32);
+                } else {
+                    ctx.fillStyle='#c49a6c'; ctx.fillRect(x,y,32,32);
+                    ctx.fillStyle='#b58c54';
+                    ctx.fillRect(x, y+2, 32, 8); ctx.fillRect(x, y+12, 32, 8); ctx.fillRect(x, y+22, 32, 8);
+                    ctx.fillStyle='#dbb88c';
+                    ctx.fillRect(x, y+2, 32, 1); ctx.fillRect(x, y+10, 32, 1); ctx.fillRect(x, y+12, 32, 1);
+                    ctx.fillRect(x, y+20, 32, 1); ctx.fillRect(x, y+22, 32, 1);
+                    ctx.fillStyle='#a37b54';
+                    ctx.fillRect(x+4, y+4, 2, 2); ctx.fillRect(x+14, y+4, 2, 2); ctx.fillRect(x+24, y+4, 2, 2);
+                    ctx.fillRect(x+4, y+14, 2, 2); ctx.fillRect(x+14, y+14, 2, 2); ctx.fillRect(x+24, y+14, 2, 2);
+                    ctx.fillRect(x+4, y+24, 2, 2); ctx.fillRect(x+14, y+24, 2, 2); ctx.fillRect(x+24, y+24, 2, 2);
+                    ctx.fillStyle='#8a623c';
+                    ctx.fillRect(x+6, y+6, 1, 1); ctx.fillRect(x+16, y+6, 1, 1); ctx.fillRect(x+26, y+6, 1, 1);
+                    ctx.fillRect(x+6, y+16, 1, 1); ctx.fillRect(x+16, y+16, 1, 1); ctx.fillRect(x+26, y+16, 1, 1);
+                    ctx.fillRect(x+6, y+26, 1, 1); ctx.fillRect(x+16, y+26, 1, 1); ctx.fillRect(x+26, y+26, 1, 1);
+                    ctx.fillStyle='#694f33';
+                    ctx.fillRect(x+8, y+1, 12, 1); ctx.fillRect(x+8, y+11, 12, 1); ctx.fillRect(x+8, y+21, 12, 1);
+                }
+            }
+            else if(t===TILE.TILLED||t===TILE.TILLED_WATERED){
+                const idx = (tilledTex[r] && tilledTex[r][c] !== undefined) ? tilledTex[r][c] : 0;
+                drawTilledTile(x, y, idx, t === TILE.TILLED_WATERED);
+            }
+            else if(isHarvestableTile(t)){
+                const idx = (tilledTex[r] && tilledTex[r][c] !== undefined) ? tilledTex[r][c] : 0;
+                drawTilledTile(x, y, idx, false);
+                const cfg=getCropConfigByTile(t);
+                if(cfg){
+                    if(cfg.seedId===11&&imgReady(potatoImg)){ctx.drawImage(potatoImg,x+6,y+4,20,20);}
+                    else if(cfg.seedId===3&&imgReady(parsnipImg)){ctx.drawImage(parsnipImg,x+6,y+4,20,20);}
+                    else{ctx.fillStyle='#fff';ctx.font='14px sans-serif';ctx.fillText(cfg.emoji,x+8,y+14);}
+                }
+            }
+            else if(isWateredCropTile(t)){
+                const idx = (tilledTex[r] && tilledTex[r][c] !== undefined) ? tilledTex[r][c] : 0;
+                drawTilledTile(x, y, idx, true);
+                const cfg=getCropConfigByTile(t);
+                if(cfg&&cfg.seedId===11&&imgReady(potatoPlantImg)){ctx.drawImage(potatoPlantImg,x,y,32,32);}
+                else if(cfg&&cfg.seedId===3&&imgReady(parsnipPlantImg)){ctx.drawImage(parsnipPlantImg,x,y,32,32);}
+                else{ctx.fillStyle='#1b5e20';ctx.beginPath();ctx.arc(x+16,y+16,9,0,Math.PI*2);ctx.fill();}
+            }
+            else if(isCropTile(t)){
+                const idx = (tilledTex[r] && tilledTex[r][c] !== undefined) ? tilledTex[r][c] : 0;
+                drawTilledTile(x, y, idx, false);
+                const cfg=getCropConfigByTile(t);
+                if(cfg&&cfg.seedId===11&&imgReady(potatoPlantImg)){ctx.drawImage(potatoPlantImg,x,y,32,32);}
+                else if(cfg&&cfg.seedId===3&&imgReady(parsnipPlantImg)){ctx.drawImage(parsnipPlantImg,x,y,32,32);}
+                else{ctx.fillStyle='#2e7d32';ctx.beginPath();ctx.arc(x+16,y+16,9,0,Math.PI*2);ctx.fill();}
+            }
+            else if(t===TILE.TREE_TRUNK){
+                if(currentWeather==="SNOW"&&!isUnderground){ctx.fillStyle='#f0f4f8';ctx.fillRect(x,y,32,32);}
+                else { const texIndex=grassTex[r]?grassTex[r][c]:0; drawGrassTile(x,y,texIndex); }
+                drawTreeTrunk(x, y, findTreeByTile(r,c)?.texVariant || 0);
+            }
+            else if(t===TILE.LEAVES){
+                if(currentWeather==="SNOW"&&!isUnderground){ctx.fillStyle='#f0f4f8';ctx.fillRect(x,y,32,32);}
+                else { const texIndex=grassTex[r]?grassTex[r][c]:0; drawGrassTile(x,y,texIndex); }
+                const tree = findTreeByTile(r,c);
+                let offX=0,offY=0;
+                if(tree){ const dr=r-tree.trunkRow,dc=c-tree.trunkCol; if(dr===-1&&dc===0)offY=8; else if(dr===0&&dc===-1)offX=8; else if(dr===0&&dc===1)offX=-8; }
+                drawTreeLeafCluster(ctx, x+16+offX, y+16+offY, tree ? tree.texVariant : 0);
+            }
+            else if(t===TILE.WOOD_BLOCK){ctx.fillStyle='#8B5A2B';ctx.fillRect(x,y,32,32);ctx.fillStyle='#A56B3A';for(let i=0;i<3;i++)ctx.fillRect(x+4,y+6+i*8,24,4);ctx.fillStyle='#6B3E1C';ctx.fillRect(x+12,y+8,8,16);}
+            else if(t===TILE.ORE_VEIN){ctx.fillStyle='#6a5a4a';ctx.fillRect(x,y,32,32);ctx.fillStyle='#8a7a5a';ctx.fillRect(x+6,y+6,20,20);ctx.fillStyle='#ffcc66';ctx.beginPath();ctx.arc(x+16,y+16,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffaa44';ctx.beginPath();ctx.arc(x+10,y+10,2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x+22,y+22,2,0,Math.PI*2);ctx.fill();}
+            else if(t===TILE.BED){ctx.fillStyle='#b58c54';ctx.fillRect(x,y,32,32);ctx.fillStyle='#9f7642';ctx.fillRect(x+6,y+6,6,20);ctx.fillRect(x+20,y+6,6,20);let isLeft=(c+1<COLS&&map[r][c+1]===TILE.BED),isRight=(c-1>=0&&map[r][c-1]===TILE.BED);if(isLeft){ctx.fillStyle='#8b5a2b';ctx.fillRect(x+4,y+10,28,16);ctx.fillStyle='#f0e6d2';ctx.fillRect(x+6,y+12,8,6);ctx.fillStyle='#cc4444';ctx.fillRect(x+16,y+14,16,10);ctx.fillStyle='#aa2222';ctx.fillRect(x+24,y+14,8,10);}else if(isRight){ctx.fillStyle='#8b5a2b';ctx.fillRect(x,y+10,20,16);ctx.fillStyle='#cc4444';ctx.fillRect(x+4,y+14,12,10);ctx.fillStyle='#aa2222';ctx.fillRect(x+12,y+14,4,10);}else{ctx.fillStyle='#8b5a2b';ctx.fillRect(x+4,y+10,24,16);ctx.fillStyle='#f0e6d2';ctx.fillRect(x+6,y+12,8,6);ctx.fillStyle='#cc4444';ctx.fillRect(x+14,y+14,12,10);ctx.fillStyle='#aa2222';ctx.fillRect(x+18,y+14,4,10);}}
+            else if(t===TILE.MINE_ENTRANCE){ctx.fillStyle='#555555';ctx.fillRect(x,y,32,32);ctx.fillStyle='#444444';ctx.fillRect(x+6,y+6,20,4);ctx.fillStyle='#333333';ctx.fillRect(x+8,y+10,16,12);ctx.fillStyle='#222222';ctx.fillRect(x+12,y+14,8,8);}
+            else if(t===TILE.MINE_WALL){ctx.fillStyle='#404040';ctx.fillRect(x,y,32,32);ctx.fillStyle='#2a2a2a';ctx.fillRect(x+4,y+4,24,4);ctx.fillStyle='#353535';ctx.fillRect(x+4,y+20,24,4);ctx.fillStyle='#3a3a3a';ctx.fillRect(x+4,y+12,4,8);ctx.fillRect(x+24,y+12,4,8);}
+            else if(t===TILE.MINE_FLOOR){ctx.fillStyle='#6b5a4a';ctx.fillRect(x,y,32,32);ctx.fillStyle='#5a4a3a';ctx.fillRect(x+4,y+4,6,6);ctx.fillStyle='#7a6a5a';ctx.fillRect(x+20,y+20,8,8);}
+            else if(t===TILE.STAIRS_UP){ctx.fillStyle='#6b5a4a';ctx.fillRect(x,y,32,32);ctx.fillStyle='#6B4226';ctx.fillRect(x+9,y+4,4,24);ctx.fillRect(x+19,y+4,4,24);ctx.fillStyle='#A87B51';for(let ty=y+7;ty<y+27;ty+=5)ctx.fillRect(x+9,ty,14,3);}
+            else if(t===TILE.STAIRS_DOWN){ctx.fillStyle='#6b5a4a';ctx.fillRect(x,y,32,32);ctx.fillStyle='#ffaaaa';ctx.beginPath();ctx.moveTo(x+8,y+8);ctx.lineTo(x+16,y+24);ctx.lineTo(x+24,y+8);ctx.fill();ctx.fillStyle='#cc8888';ctx.fillRect(x+14,y+8,4,10);}
+            }}
+
+            function drawPlayer(){let sx=playerX-cameraX-16,sy=playerY-cameraY-20;let bounce=0;let legOffset=0;const baseAmplitude=1.5;const sprintAmplitude=2.5;if(playerMoving){const cycle=(walkAnimTimer%(WALK_FRAME_DURATION*2))/(WALK_FRAME_DURATION*2);const amp=isSprinting?sprintAmplitude:baseAmplitude;legOffset=Math.sin(cycle*Math.PI*2)*amp;lastLegOffset=legOffset;bounce=Math.sin(walkAnimTimer*0.02)*1.5;}else if(stopAnimProgress>0){legOffset=lastLegOffset*stopAnimProgress;bounce=Math.sin(walkAnimTimer*0.02)*1.5*stopAnimProgress;}else{legOffset=0;lastLegOffset=0;bounce=0;}sy+=bounce;let leanX=0;if(isSprinting&&playerMoving){if(playerDirection==='right')leanX=1;else if(playerDirection==='left')leanX=-1;}ctx.fillStyle='#b57a4a';ctx.fillRect(sx+8+leanX,sy-2,18,8);ctx.fillStyle='#f7d6a6';ctx.fillRect(sx+12+leanX,sy+2,10,12);ctx.fillStyle='#6ba0d6';ctx.fillRect(sx+8+leanX,sy+14,16,14);ctx.fillStyle='#3c5f7a';const minLegH=6;if(Math.abs(legOffset)>0.001){const leftLegH=Math.max(minLegH,12-Math.abs(legOffset)*0.6);const rightLegH=Math.max(minLegH,12+Math.abs(legOffset)*0.6);ctx.fillRect(sx+10,sy+24+legOffset,5,leftLegH);ctx.fillRect(sx+17,sy+24-legOffset,5,rightLegH);}else{ctx.fillRect(sx+10,sy+24,12,12);}ctx.fillStyle='#000';ctx.fillRect(sx+14+leanX,sy+6,2,2);ctx.fillRect(sx+20+leanX,sy+6,2,2);}
+            function getAmbientDarkness(){if(isUnderground)return 0.55;const h=gameHour+gameMinute/60;let darkness=0.1;if(h>=6&&h<18){const progress=(h-6)/12;darkness=0.1+0.25*Math.sin(progress*Math.PI);}else{const nightH=(h<6)?h+24:h;const progress=(nightH-18)/12;darkness=0.35+0.25*Math.sin(progress*Math.PI);}if(currentWeather==="CLOUDY")darkness+=0.08;if(currentWeather==="RAIN")darkness+=0.15;return Math.min(0.7,darkness);}
+            function applyLighting(){const ambient=getAmbientDarkness();const offCanvas=document.createElement('canvas');offCanvas.width=canvas.width;offCanvas.height=canvas.height;const offCtx=offCanvas.getContext('2d');offCtx.fillStyle='rgba(0,0,0,'+ambient+')';offCtx.fillRect(0,0,offCanvas.width,offCanvas.height);offCtx.globalCompositeOperation='destination-out';const px=playerX-cameraX;const py=playerY-cameraY;const lightRadius=180;const gradient=offCtx.createRadialGradient(px,py,10,px,py,lightRadius);gradient.addColorStop(0,'rgba(0,0,0,1)');gradient.addColorStop(0.7,'rgba(0,0,0,0.5)');gradient.addColorStop(1,'rgba(0,0,0,0)');offCtx.fillStyle=gradient;offCtx.fillRect(px-lightRadius,py-lightRadius,lightRadius*2,lightRadius*2);ctx.drawImage(offCanvas,0,0);}
+
+            // 绘制单个物品图标（纹理优先）
+            function drawItemIcon(item, x, y, size = 32) {
+                if (!item) return;
+                const img = getItemImage(item.id);
+                if (img) {
+                    ctx.drawImage(img, x, y, size, size);
+                } else {
+                    const info = ITEMS[item.id];
+                    ctx.font = (size === 32 ? '20px' : '16px') + ' "Press Start 2P"';
+                    ctx.fillStyle = '#fff';
+                    ctx.fillText(info?.emoji || '📦', x + (size === 32 ? 8 : 4), y + (size === 32 ? 24 : 18));
+                }
+                if (item.count > 1) {
+                    ctx.font = (size === 32 ? '9px' : '7px') + ' "Press Start 2P"';
+                    ctx.fillStyle = '#fff4d6';
+                    ctx.fillText(item.count, x + size - 12, y + size - 4);
+                }
+            }
+
+            function drawToolbar(){
+                const slotW=54,slotH=54;
+                const totalW=slotW*7;
+                const startX=(canvas.width-totalW)/2,startY=canvas.height-74;
+                for(let i=0;i<TOOLS.length;i++){
+                    const x=startX+i*slotW,y=startY;
+                    ctx.fillStyle='rgba(30,20,12,0.85)';
+                    ctx.fillRect(x,y,slotW,slotH);
+                    ctx.strokeStyle='#ebc18b';
+                    ctx.lineWidth=2;
+                    ctx.strokeRect(x,y,slotW,slotH);
+                    if(currentSlot===i){
+                        ctx.strokeStyle='#ffd966';
+                        ctx.lineWidth=4;
+                        ctx.strokeRect(x-1,y-1,slotW+2,slotH+2);
+                    }
+                    if (i === 3) {
+                        if (customToolSlotItem && !dragState.active) {
+                            drawItemIcon(customToolSlotItem, x + 10, y + 10, 34);
+                        } else {
+                            ctx.fillStyle='#1f1a14';
+                            ctx.fillRect(x+4, y+4, slotW-8, slotH-8);
+                            ctx.strokeStyle='#555555';
+                            ctx.lineWidth=1;
+                            ctx.strokeRect(x+4, y+4, slotW-8, slotH-8);
+                        }
+                    } else {
+                        if(i===0&&imgReady(pickaxeImg)){ctx.drawImage(pickaxeImg,x+10,y+10,34,34);}
+                        else if(i===1&&imgReady(hoeImg)){ctx.drawImage(hoeImg,x+10,y+10,34,34);}
+                        else if(i===2&&imgReady(wateringCanImg)){ctx.drawImage(wateringCanImg,x+10,y+10,34,34);}
+                        else if(i===4&&imgReady(axeImg)){ctx.drawImage(axeImg,x+10,y+10,34,34);}
+                        else if(i===5&&imgReady(bambooPoleImg)){ctx.drawImage(bambooPoleImg,x+10,y+10,34,34);}
+                        else{ctx.font='20px "Press Start 2P"';ctx.fillStyle='#f0e0b0';ctx.fillText(TOOLS[i].icon,x+13,y+36);}
+                    }
+                }
+            }
+
+            function sleep(){let nowTotal=gameHour*60+gameMinute;let targetTotal=6*60;let minsToSkip=(24*60-nowTotal)+targetTotal;let msToSkip=(minsToSkip/MINUTES_PER_SEC)*1000;for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(isCropTile(map[r][c])&&cropTimer[r][c]>0){cropTimer[r][c]-=msToSkip;if(cropTimer[r][c]<=0){if(isWateredCropTile(map[r][c])){const cfg=getCropConfigByTile(map[r][c]);map[r][c]=cfg?cfg.tileHarvest:TILE.HARVESTABLE;}cropTimer[r][c]=0;}}gameHour=6;gameMinute=0;isPM=false;addDays(1);if(energy<1){energy=Math.floor(MAX_ENERGY*3/4);showMessage('💤 体力耗尽，只恢复了部分体力');}else{energy=MAX_ENERGY;showMessage('💤 睡到第二天早上，体力恢复了！');}wateringCanWater=MAX_WATER;updateEnergyUI();updateTimeDisplay();showSleepConfirm=false;sleepConfirmBtns=null;}
+            function tryMineOre(row,col){if(isUnderground&&mineMap[row][col]===TILE.ORE_VEIN||!isUnderground&&map[row][col]===TILE.ORE_VEIN){if(energy<1){showMessage("体力不足");return false;}let r=random();let oreId=6,oreName="铜矿石";if(r<0.55){oreId=6;oreName="铜矿石";}else if(r<0.82){oreId=7;oreName="铁矿石";}else if(r<0.94){oreId=8;oreName="金矿石";}else{oreId=9;oreName="钻石";}addItemToInventory(oreId,1);if(isUnderground)mineMap[row][col]=TILE.MINE_FLOOR;else map[row][col]=TILE.GRASS;energy=Math.max(0,energy-2);updateEnergyUI();addFloatingText('+1'+oreName,playerX,playerY-40,'#ffaa66');showMessage('挖到 '+oreName+'！');return true;}return false;}
+            function trySpawnOreVein(row,col){if(isUnderground)return false;let t=map[row][col];let canDig=(t===TILE.GRASS||t===TILE.TILLED||t===TILE.TILLED_WATERED||t===TILE.FLOOR||isHarvestableTile(t));if(!canDig)return false;if(digRemaining[row][col]<=0){showMessage("这块地已经挖太多次了，不能再挖了");return false;}if(energy<2){showMessage("体力不足，无法挖掘矿脉");return false;}map[row][col]=TILE.ORE_VEIN;digRemaining[row][col]--;energy-=2;updateEnergyUI();addFloatingText("发现矿脉！",playerX,playerY-40,'#ffcc88');showMessage("用镐子点击矿脉采集矿石");return true;}
+            function startFishing(){if(isFishing||isUnderground)return;const pr=Math.floor(playerY/32),pc=Math.floor(playerX/32);let near=false;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){let r=pr+dr,c=pc+dc;if(r>=0&&r<ROWS&&c>=0&&c<COLS&&map[r][c]===TILE.WATER)near=true;}if(!near){showMessage("需要在靠近水的地方钓鱼");return;}if(energy<3){showMessage("体力不足，无法钓鱼");return;}energy-=3;updateEnergyUI();isFishing=true;fishingBarDiv.style.display='block';fishingData={fishPos:80+Math.random()*40,fishSpeed:1.5+Math.random()*3,fishDir:Math.random()>0.5?1:-1,hookPos:100,catchProgress:0,maxCatch:100,catchRate:0.6+Math.random()*0.8,escapeRate:0.3+Math.random()*0.4,timer:0,maxTimer:300};fishingFish.style.top=fishingData.fishPos+'px';fishingHook.style.top=fishingData.hookPos+'px';showMessage("🎣 开始钓鱼！点击钓鱼条上下移动鱼钩");}
+            function updateFishing(){if(!isFishing||!fishingData)return;const fd=fishingData;fd.timer++;if(fd.timer>fd.maxTimer){endFishing(false);return;}fd.fishPos+=fd.fishSpeed*fd.fishDir;if(fd.fishPos<4||fd.fishPos>180){fd.fishDir*=-1;fd.fishPos=Math.max(4,Math.min(180,fd.fishPos));}if(Math.random()<0.03)fd.fishDir*=-1;const hc=fd.hookPos+6,fc=fd.fishPos+8;const dist=Math.abs(hc-fc);if(dist<20){fd.catchProgress+=fd.catchRate;if(fd.catchProgress>=fd.maxCatch){endFishing(true);return;}}else{fd.catchProgress-=fd.escapeRate;if(fd.catchProgress<0)fd.catchProgress=0;}fishingFish.style.top=fd.fishPos+'px';fishingHook.style.top=fd.hookPos+'px';const pp=fd.catchProgress/fd.maxCatch;fishingBarDiv.style.boxShadow='inset 0 0 '+(10+pp*20)+'px rgba(68,255,136,'+(0.3+pp*0.5)+')';}
+            function endFishing(success){isFishing=false;fishingData=null;fishingBarDiv.style.display='none';fishingBarDiv.style.boxShadow='';if(success){const r=random();let fishId=2,fishName='鱼';if(r<0.6){fishId=2;fishName='普通鱼 🐟';}else if(r<0.85){fishId=2;fishName='大鱼 🐟🐟';}else{fishId=9;fishName='钻石 💎';}const amt=fishId===9?1:(1+randomInt(0,2));addItemToInventory(fishId,amt);addFloatingText('+'+fishName,playerX,playerY-40,'#88ddff');showMessage('钓到了 '+fishName+'！');}else showMessage("鱼逃走了...");}
+            function moveFishingHook(delta){if(!isFishing||!fishingData)return;fishingData.hookPos+=delta;fishingData.hookPos=Math.max(2,Math.min(186,fishingData.hookPos));fishingHook.style.top=fishingData.hookPos+'px';}
+            function useCustomToolItem(row,col){
+                if (!customToolSlotItem) return false;
+                const id = customToolSlotItem.id;
+                const t = isUnderground ? mineMap[row][col] : map[row][col];
+                const seedIds = [3,11,13,15,17];
+                if (seedIds.includes(id) && (t === TILE.TILLED || t === TILE.TILLED_WATERED)) {
+                    if (isUnderground) { showMessage("地下不能种植"); return false; }
+                    const cfg = CROP_CONFIG[id];
+                    if (!cfg || !cfg.seasons.includes(seasonIndex)) { showMessage("当前季节不能种植这种作物"); return false; }
+                    if (energy < 1) { showMessage("体力不足"); return false; }
+                    const isWet = (t === TILE.TILLED_WATERED);
+                    map[row][col] = isWet ? cfg.tileWatered : cfg.tileCrop;
+                    if (currentWeather === "RAIN" && !isWateredCropTile(map[row][col])) {
+                        map[row][col] = cfg.tileWatered;
+                        cropTimer[row][col] = cfg.growTime;
+                    }
+                    customToolSlotItem.count--;
+                    if (customToolSlotItem.count <= 0) customToolSlotItem = null;
+                    energy--;
+                    updateEnergyUI();
+                    showMessage('🌱种下' + cfg.emoji + cfg.name);
+                    return true;
+                }
+                if (id === 0 || id === 1 || id === 10) {
+                    if (isUnderground) return false;
+                    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+                    let pr = Math.floor(playerY/32), pc = Math.floor(playerX/32);
+                    if (row === pr && col === pc) { showMessage("不能放在自己脚下"); return false; }
+                    let tt = map[row][col];
+                    if (isSolid(tt) || tt === TILE.WATER || isCropTile(tt) || tt === TILE.TILLED || tt === TILE.TILLED_WATERED || tt === TILE.ORE_VEIN || tt === TILE.MINE_ENTRANCE) {
+                        showMessage("无法放置在这里"); return false;
+                    }
+                    if (energy < 1) { showMessage("体力不足"); return false; }
+                    let newTile = (id === 0) ? TILE.STONE : TILE.WOOD_BLOCK;
+                    map[row][col] = newTile;
+                    customToolSlotItem.count--;
+                    if (customToolSlotItem.count <= 0) customToolSlotItem = null;
+                    energy--;
+                    updateEnergyUI();
+                    showMessage('放置了' + (id===0?'石头':'木块'));
+                    return true;
+                }
+                const foodIds = {5:10, 4:15, 12:18, 14:12};
+                if (foodIds[id] !== undefined) {
+                    let heal = foodIds[id];
+                    energy = Math.min(MAX_ENERGY, energy + heal);
+                    updateEnergyUI();
+                    customToolSlotItem.count--;
+                    if (customToolSlotItem.count <= 0) customToolSlotItem = null;
+                    showMessage('+' + heal + '❤️');
+                    return true;
+                }
+                showMessage("这个物品无法在这里使用");
+                return false;
+            }
+
+            function useToolOnTile(row,col){const cm=isUnderground?mineMap:map;const rows=isUnderground?mineRows:ROWS;const cols=isUnderground?mineCols:COLS;if(row<0||row>=rows||col<0||col>=cols)return false;let t=cm[row][col];let tool=currentSlot;
+            if(t===TILE.BED){showSleepConfirm=true;showInventory=false;return true;}
+            if(t===TILE.MINE_ENTRANCE&&!isUnderground){enterMine();return true;}
+            if(isUnderground&&t===TILE.STAIRS_UP){showMineExitConfirm=true;showInventory=false;return true;}
+            if(isUnderground&&t===TILE.STAIRS_DOWN){goDownLevel();return true;}
+            if(tool===3){return useCustomToolItem(row,col);}
+            if(tool===5){if(isUnderground){showMessage("地下不能钓鱼");return false;}startFishing();return true;}
+            if(tool===0){if(t===TILE.ORE_VEIN)return tryMineOre(row,col);if(t===TILE.STONE){cm[row][col]=(isUnderground?TILE.MINE_FLOOR:TILE.GRASS);energy=Math.max(0,energy-1);updateEnergyUI();addItemToInventory(0,1);showMessage("采集石头");return true;}return trySpawnOreVein(row,col);}
+            if(isUnderground&&(tool===1||tool===2||tool===4)){showMessage("地下不能使用这个工具");return false;}
+            if(tool===4&&t===TILE.WOOD_BLOCK)return tryBreakWoodBlock(row,col);
+            if(tool===4&&(t===TILE.TREE_TRUNK||t===TILE.LEAVES)&&!isUnderground){let tree=findTreeByTile(row,col);if(!tree)return false;if(isTreeAnimating(tree.trunkRow,tree.trunkCol))return false;if(energy<1){showMessage("体力不足!");return false;}energy--;updateEnergyUI();addFloatingText("-1",playerX,playerY-40,'#ff8888');const dx=playerX-(tree.trunkCol*32+16);const dir=dx>0?1:-1;const twx=tree.trunkCol*32+16,twy=tree.trunkRow*32+16;const particles=[];for(let p=0;p<20;p++){particles.push({x:twx+(Math.random()-0.5)*24,y:twy-12+Math.random()*16,vx:dir*(1.5+Math.random()*3)+(Math.random()-0.5)*2,vy:-2+Math.random()*3,life:30+Math.random()*25});}treeAnimations.push({trunkRow:tree.trunkRow,trunkCol:tree.trunkCol,progress:0,direction:dir,particles,texVariant:tree.texVariant});return true;}
+            if(isHarvestableTile(t)&&!isUnderground){if(energy<1){showMessage("体力不足!");return false;}const cfg=getCropConfigByTile(t);map[row][col]=TILE.TILLED;cropTimer[row][col]=0;tilledTex[row][col]=randomTilledTexIndex();energy=Math.max(0,energy-1);addFloatingText("-1",playerX,playerY-40,'#ff8888');if(cfg){addItemToInventory(cfg.harvestId,1);let extra=randomInt(1,4);addItemToInventory(cfg.seedId,extra);showMessage('收获'+cfg.emoji+cfg.name+' +'+extra+'种子');}else{addItemToInventory(4,1);let extra=randomInt(1,5);addItemToInventory(3,extra);showMessage('收获🥕 +'+extra+'种子');}updateEnergyUI();return true;}
+            if(tool===1&&!isUnderground&&t===TILE.GRASS){map[row][col]=TILE.TILLED;tilledTex[row][col]=randomTilledTexIndex();energy=Math.max(0,energy-1);updateEnergyUI();return true;}
+            if(tool===2&&!isUnderground){if(t===TILE.WATER){wateringCanWater=MAX_WATER;showMessage('💧装满 '+MAX_WATER+'/'+MAX_WATER);return true;}if((t===TILE.TILLED||isCropTile(t))&&wateringCanWater>0){if(energy<1){showMessage("体力不足");return false;}if(t===TILE.TILLED)map[row][col]=TILE.TILLED_WATERED;else if(isCropTile(t)){const cfg=getCropConfigByTile(t);map[row][col]=cfg?cfg.tileWatered:TILE.WATERED_CROP;cropTimer[row][col]=cfg?cfg.growTime:4000;}wateringCanWater--;energy--;updateEnergyUI();addFloatingText("-1💧",playerX,playerY-55,'#44aaff');showMessage('水壶 '+wateringCanWater+'/'+MAX_WATER);return true;}else if(wateringCanWater===0)showMessage("水壶没水");else showMessage("不能浇水");return false;}
+            return false;}
+            function tryBreakWoodBlock(row,col){if(map[row][col]===TILE.WOOD_BLOCK){if(energy<1){showMessage("体力不足");return false;}map[row][col]=TILE.GRASS;energy=Math.max(0,energy-1);updateEnergyUI();addItemToInventory(1,1);addFloatingText("+1🪵",playerX,playerY-40,'#88ff88');showMessage("回收了木材");return true;}return false;}
+            function updateSelectedHint(){const hint=document.getElementById('selectedHint');if(customToolSlotItem){hint.innerHTML='<span>'+(ITEMS[customToolSlotItem.id]?.emoji||'📦')+'</span> '+(ITEMS[customToolSlotItem.id]?.name||'物品')+' x'+customToolSlotItem.count+' (右键使用)';hint.classList.remove('hidden');}else hint.classList.add('hidden');}
+            function handleInventoryClick(e){const rect=canvas.getBoundingClientRect();const sx=(e.clientX-rect.left)*(canvas.width/rect.width);const sy=(e.clientY-rect.top)*(canvas.height/rect.height);const px=(canvas.width-440)/2,py=(canvas.height-320)/2;if(sx<px||sx>px+440||sy<py||sy>py+320){showInventory=false;return;}const cols=5,slotW=48,slotH=48,startX=px+28,startY=py+65;for(let i=0;i<MAX_INV_SLOTS;i++){let r=Math.floor(i/cols),c=i%cols;let x=startX+c*48,y=startY+r*48;if(sx>=x&&sx<=x+slotW&&sy>=y&&sy<=y+slotH){let item=inventory[i];if(item){if(customToolSlotItem){if(!addItemToInventory(customToolSlotItem.id, customToolSlotItem.count)){showMessage("背包已满，无法替换工具槽物品");return;}customToolSlotItem=null;}customToolSlotItem={id:item.id, count:item.count};inventory[i]=null;showInventory=false;updateSelectedHint();showMessage('已放入 '+ITEMS[item.id].name+' 到工具槽');return;}}const cgx=px+300,cgy=py+65,cgSize=26,cgGap=4;for(let row=0;row<2;row++)for(let col=0;col<2;col++){let cx=cgx+col*(cgSize+cgGap),cy=cgy+row*(cgSize+cgGap);if(sx>=cx&&sx<=cx+cgSize&&sy>=cy&&sy<=cy+cgSize){let idx=row*2+col;if(craftGrid[idx]){let item=craftGrid[idx];if(addItemToInventory(item.id,item.count))craftGrid[idx]=null;}else{if(selectedInventoryIndex!==-1&&inventory[selectedInventoryIndex]&&inventory[selectedInventoryIndex].id===1){removeItemFromInventory(selectedInventoryIndex,1);craftGrid[idx]={id:1,count:1};}}break;}}const outX=cgx+8,outY=cgy+65,outSize=34;if(sx>=outX&&sx<=outX+outSize&&sy>=outY&&sy<=outY+outSize&&craftOutputItem){if(addItemToInventory(craftOutputItem.id,craftOutputItem.count))craftOutputItem=null;}}}
+            function handleSleepConfirmClick(e){if(!showSleepConfirm||!sleepConfirmBtns)return false;const rect=canvas.getBoundingClientRect();const scaleX=canvas.width/rect.width;const scaleY=canvas.height/rect.height;const cx=(e.clientX-rect.left)*scaleX;const cy=(e.clientY-rect.top)*scaleY;for(const btn of sleepConfirmBtns){if(cx>=btn.x&&cx<=btn.x+btn.w&&cy>=btn.y&&cy<=btn.y+btn.h){if(btn.action==='yes')sleep();else{showSleepConfirm=false;sleepConfirmBtns=null;}return true;}}return false;}
+            function handleMineExitConfirmClick(e){if(!showMineExitConfirm||!mineExitConfirmBtns)return false;const rect=canvas.getBoundingClientRect();const scaleX=canvas.width/rect.width;const scaleY=canvas.height/rect.height;const cx=(e.clientX-rect.left)*scaleX;const cy=(e.clientY-rect.top)*scaleY;for(const btn of mineExitConfirmBtns){if(cx>=btn.x&&cx<=btn.x+btn.w&&cy>=btn.y&&cy<=btn.y+btn.h){if(btn.action==='yes'){leaveMine();}showMineExitConfirm=false;mineExitConfirmBtns=null;return true;}}return false;}
+            function handleWorldInteraction(sx,sy,isRightClick){if(showSleepConfirm||showMineExitConfirm)return true;if(showInventory)return false;const rect=canvas.getBoundingClientRect();const cx=(sx-rect.left)*(canvas.width/rect.width);const cy=(sy-rect.top)*(canvas.height/rect.height);const wx=cx+cameraX,wy=cy+cameraY;const col=Math.floor(wx/32),row=Math.floor(wy/32);const pr=Math.floor(playerY/32),pc=Math.floor(playerX/32);if(Math.abs(row-pr)<=1&&Math.abs(col-pc)<=1){return useToolOnTile(row,col);}return false;}
+            function setActiveSlot(idx){if(idx>=0&&idx<TOOLS.length){currentSlot=idx;if(idx===3)toolSwitchMessage=customToolSlotItem?ITEMS[customToolSlotItem.id]?.name||'物品':'空格';else toolSwitchMessage=TOOLS[idx].name;toolSwitchTimer=60;}}
+            function updateSprintBarVisibility(delta){if(sprintStamina<MAX_SPRINT_STAMINA){showSprintBar=true;sprintBarHideTimer=0;}else{if(showSprintBar){if(sprintBarHideTimer<=0)sprintBarHideTimer=500;else{sprintBarHideTimer-=delta;if(sprintBarHideTimer<=0){showSprintBar=false;sprintBarHideTimer=0;}}}}}
+            function drawHomeArrow(){const tx=(6+houseOffsetX)*32+16,ty=(3.5+houseOffsetY)*32+16;const dx=tx-playerX,dy=ty-playerY;const dist=Math.sqrt(dx*dx+dy*dy);if(dist<=0){homeArrowActive=false;return;}const sx=playerX-cameraX,sy=playerY-cameraY;const angle=Math.atan2(dy,dx);const ax=sx,ay=sy-36;ctx.save();ctx.translate(ax,ay);ctx.rotate(angle);ctx.fillStyle='#4488ff';ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-7,-6);ctx.lineTo(-7,6);ctx.closePath();ctx.fill();ctx.strokeStyle='#2255cc';ctx.lineWidth=2;ctx.stroke();ctx.restore();ctx.font='7px "Press Start 2P"';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(Math.floor(dist/32)+'m',ax,ay-14);}
+            function checkCraft(){if(isCrafting)return;let woodCnt=0;for(let i=0;i<4;i++)if(craftGrid[i]&&craftGrid[i].id===1)woodCnt++;if(woodCnt>=2&&!craftOutputItem){let used=0;for(let i=0;i<4&&used<2;i++)if(craftGrid[i]&&craftGrid[i].id===1){craftGrid[i].count--;if(craftGrid[i].count<=0)craftGrid[i]=null;used++;}isCrafting=true;craftProgress=0;}if(woodCnt>=1){let oreCnt=0,oreIdx=-1;for(let i=0;i<4;i++)if(craftGrid[i]&&(craftGrid[i].id===6||craftGrid[i].id===7)){oreCnt++;oreIdx=i;}if(oreCnt>=1&&!craftOutputItem){let oreType=craftGrid[oreIdx].id;for(let i=0;i<4;i++)if(craftGrid[i]&&craftGrid[i].id===1){craftGrid[i].count--;if(craftGrid[i].count<=0)craftGrid[i]=null;break;}craftGrid[oreIdx].count--;if(craftGrid[oreIdx].count<=0)craftGrid[oreIdx]=null;isCrafting=true;craftProgress=0;craftOutputItem={id:oreType===6?20:19,count:1};}}}
+
+            // 拖拽处理
+            function getSlotFromPoint(sx, sy) {
+                const rect = canvas.getBoundingClientRect();
+                const cx = (sx - rect.left) * (canvas.width / rect.width);
+                const cy = (sy - rect.top) * (canvas.height / rect.height);
+                const slotW = 54;
+                const totalW = slotW * 7;
+                const startX = (canvas.width - totalW) / 2;
+                const startY = canvas.height - 74;
+                for (let i = 0; i < TOOLS.length; i++) {
+                    const x = startX + i * slotW;
+                    if (cx >= x && cx <= x + slotW && cy >= startY && cy <= startY + slotW) {
+                        return { type: 'toolbar', index: i };
+                    }
+                }
+                if (showInventory) {
+                    const px = (canvas.width - 440) / 2;
+                    const py = (canvas.height - 320) / 2;
+                    const cols = 5, slotW2 = 48, slotH2 = 48;
+                    const invStartX = px + 28;
+                    const invStartY = py + 65;
+                    for (let i = 0; i < MAX_INV_SLOTS; i++) {
+                        let r = Math.floor(i / cols), c = i % cols;
+                        let x = invStartX + c * 48;
+                        let y = invStartY + r * 48;
+                        if (cx >= x && cx <= x + slotW2 && cy >= y && cy <= y + slotH2) {
+                            return { type: 'inventory', index: i };
+                        }
+                    }
+                }
+                return null;
+            }
+
+            function startDrag(e) {
+                if (dragState.active) return;
+                if (showSleepConfirm || showMineExitConfirm || isFishing) return;
+                const point = e.touches ? e.touches[0] : e;
+                const slot = getSlotFromPoint(point.clientX, point.clientY);
+                if (!slot) return;
+                let item = null;
+                if (slot.type === 'toolbar' && slot.index === 3) {
+                    if (!customToolSlotItem) return;
+                    item = { ...customToolSlotItem };
+                    customToolSlotItem = null;
+                } else if (slot.type === 'inventory') {
+                    if (!showInventory) return;
+                    if (!inventory[slot.index]) return;
+                    item = { ...inventory[slot.index] };
+                    inventory[slot.index] = null;
+                } else {
+                    return;
+                }
+                dragState.active = true;
+                dragState.item = item;
+                dragState.sourceType = slot.type;
+                dragState.sourceIndex = slot.index;
+                dragState.startX = point.clientX;
+                dragState.startY = point.clientY;
+                dragState.currentX = point.clientX;
+                dragState.currentY = point.clientY;
+                document.body.style.overflow = 'hidden';
+                document.body.style.touchAction = 'none';
+                updateSelectedHint();
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            function updateDrag(e) {
+                if (!dragState.active) return;
+                const point = e.touches ? e.touches[0] : e;
+                dragState.currentX = point.clientX;
+                dragState.currentY = point.clientY;
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            function endDrag(e) {
+                if (!dragState.active) return;
+                const point = e.changedTouches ? e.changedTouches[0] : e;
+                const targetSlot = getSlotFromPoint(point.clientX, point.clientY);
+                const sourceType = dragState.sourceType;
+                const sourceIndex = dragState.sourceIndex;
+                const draggedItem = dragState.item;
+
+                document.body.style.overflow = '';
+                document.body.style.touchAction = '';
+
+                const restoreSource = () => {
+                    if (sourceType === 'toolbar' && sourceIndex === 3) {
+                        customToolSlotItem = draggedItem;
+                    } else if (sourceType === 'inventory') {
+                        inventory[sourceIndex] = draggedItem;
+                    }
+                };
+
+                if (targetSlot && targetSlot.type === 'toolbar' && targetSlot.index === 3) {
+                    if (sourceType === 'toolbar' && sourceIndex === 3) {
+                        customToolSlotItem = draggedItem;
+                    } else {
+                        if (customToolSlotItem) {
+                            const canReturn = inventory.some(slot => slot === null);
+                            if (!canReturn) {
+                                showMessage("背包已满，无法替换工具槽物品");
+                                restoreSource();
+                            } else {
+                                addItemToInventory(customToolSlotItem.id, customToolSlotItem.count);
+                                customToolSlotItem = draggedItem;
+                                updateSelectedHint();
+                                showMessage('已放入 ' + ITEMS[draggedItem.id].name + ' 到工具槽');
+                            }
+                        } else {
+                            customToolSlotItem = draggedItem;
+                            updateSelectedHint();
+                            showMessage('已放入 ' + ITEMS[draggedItem.id].name + ' 到工具槽');
+                        }
+                    }
+                } else if (targetSlot && targetSlot.type === 'inventory' && showInventory) {
+                    const existing = inventory[targetSlot.index];
+                    if (existing) {
+                        if (existing.id === draggedItem.id) {
+                            existing.count += draggedItem.count;
+                            if (sourceType === 'toolbar' && sourceIndex === 3) {
+                                // 工具槽物品合并到背包，已清空
+                            }
+                            updateSelectedHint();
+                        } else {
+                            showMessage("目标格子已有物品");
+                            restoreSource();
+                        }
+                    } else {
+                        inventory[targetSlot.index] = draggedItem;
+                        if (sourceType === 'toolbar' && sourceIndex === 3) {
+                            // 工具槽移回背包
+                        }
+                        updateSelectedHint();
+                    }
+                } else {
+                    restoreSource();
+                }
+
+                dragState.active = false;
+                dragState.item = null;
+                dragJustFinished = true;
+                setTimeout(() => { dragJustFinished = false; }, 50);
+            }
+
+            function drawDragItem() {
+                if (!dragState.active || !dragState.item) return;
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                const canvasX = (dragState.currentX - rect.left) * scaleX;
+                const canvasY = (dragState.currentY - rect.top) * scaleY;
+                ctx.save();
+                ctx.globalAlpha = 0.85;
+                ctx.translate(canvasX, canvasY);
+                ctx.scale(1.2, 1.2);
+                drawItemIcon(dragState.item, -16, -16, 32);
+                ctx.restore();
+            }
+
+            function drawUI(){
+                const slotW=54;const totalW=slotW*7;const startX=(canvas.width-totalW)/2,startY=canvas.height-74;
+                if(showSprintBar){const barY=startY-5;ctx.fillStyle='rgba(60,60,60,0.8)';ctx.fillRect(startX,barY,totalW,3);ctx.fillStyle='#fff';ctx.fillRect(startX,barY,totalW*(sprintStamina/MAX_SPRINT_STAMINA),3);ctx.strokeStyle='#ebc18b';ctx.lineWidth=1;ctx.strokeRect(startX,barY,totalW,3);}
+                if(showSleepConfirm){ctx.fillStyle='rgba(0,0,0,0.7)';ctx.fillRect(0,0,canvas.width,canvas.height);const dw=300,dh=170;const dx=(canvas.width-dw)/2,dy=(canvas.height-dh)/2;ctx.fillStyle='#ebc47f';ctx.fillRect(dx-2,dy-2,dw+4,dh+4);ctx.fillStyle='#5d4a33';ctx.fillRect(dx,dy,dw,dh);ctx.fillStyle='#f0e6d2';ctx.font='13px "Press Start 2P"';ctx.textAlign='center';ctx.fillText('是否睡觉？',canvas.width/2,dy+50);ctx.font='9px "Press Start 2P"';ctx.fillText('醒来后会是明天早上',canvas.width/2,dy+80);const btnW=90,btnH=38;const yesBtn={x:dx+45,y:dy+105,w:btnW,h:btnH,action:'yes'};const noBtn={x:dx+165,y:dy+105,w:btnW,h:btnH,action:'no'};sleepConfirmBtns=[yesBtn,noBtn];ctx.fillStyle='#7a6040';ctx.fillRect(yesBtn.x,yesBtn.y,yesBtn.w,yesBtn.h);ctx.strokeStyle='#ebc18b';ctx.lineWidth=2;ctx.strokeRect(yesBtn.x,yesBtn.y,yesBtn.w,yesBtn.h);ctx.fillStyle='#f0e6d2';ctx.fillText('是',yesBtn.x+yesBtn.w/2,yesBtn.y+yesBtn.h/2+4);ctx.fillStyle='#7a6040';ctx.fillRect(noBtn.x,noBtn.y,noBtn.w,noBtn.h);ctx.strokeRect(noBtn.x,noBtn.y,noBtn.w,noBtn.h);ctx.fillStyle='#f0e6d2';ctx.fillText('否',noBtn.x+noBtn.w/2,noBtn.y+noBtn.h/2+4);ctx.textAlign='left';return;}
+                if(showMineExitConfirm){ctx.fillStyle='rgba(0,0,0,0.7)';ctx.fillRect(0,0,canvas.width,canvas.height);const dw=300,dh=170;const dx=(canvas.width-dw)/2,dy=(canvas.height-dh)/2;ctx.fillStyle='#ebc47f';ctx.fillRect(dx-2,dy-2,dw+4,dh+4);ctx.fillStyle='#5d4a33';ctx.fillRect(dx,dy,dw,dh);ctx.fillStyle='#f0e6d2';ctx.font='13px "Press Start 2P"';ctx.textAlign='center';ctx.fillText('返回地面？',canvas.width/2,dy+50);ctx.font='9px "Press Start 2P"';ctx.fillText('确认后直接回到农场',canvas.width/2,dy+80);const btnW=90,btnH=38;const yesBtn={x:dx+45,y:dy+105,w:btnW,h:btnH,action:'yes'};const noBtn={x:dx+165,y:dy+105,w:btnW,h:btnH,action:'no'};mineExitConfirmBtns=[yesBtn,noBtn];ctx.fillStyle='#7a6040';ctx.fillRect(yesBtn.x,yesBtn.y,yesBtn.w,yesBtn.h);ctx.strokeStyle='#ebc18b';ctx.lineWidth=2;ctx.strokeRect(yesBtn.x,yesBtn.y,yesBtn.w,yesBtn.h);ctx.fillStyle='#f0e6d2';ctx.fillText('是',yesBtn.x+yesBtn.w/2,yesBtn.y+yesBtn.h/2+4);ctx.fillStyle='#7a6040';ctx.fillRect(noBtn.x,noBtn.y,noBtn.w,noBtn.h);ctx.strokeRect(noBtn.x,noBtn.y,noBtn.w,noBtn.h);ctx.fillText('否',noBtn.x+noBtn.w/2,noBtn.y+noBtn.h/2+4);ctx.textAlign='left';return;}
+                if(currentMessage){let tx=playerX-cameraX-16,ty=playerY-cameraY-50;ctx.fillStyle='#fff8e7';ctx.shadowColor='#3a2a1e';ctx.shadowOffsetX=3;ctx.shadowOffsetY=3;ctx.beginPath();ctx.ellipse(tx+16,ty,80,14,0,0,Math.PI*2);ctx.fill();ctx.shadowOffsetX=0;ctx.fillStyle='#3f2f1f';ctx.font='8px "Press Start 2P"';ctx.fillText(currentMessage,tx-8,ty+5);}
+                for(let ft of floatingTexts){let fx=ft.worldX-cameraX,fy=ft.worldY-cameraY;ctx.globalAlpha=ft.timer/55;ctx.font='11px "Press Start 2P"';ctx.fillStyle=ft.color;ctx.fillText(ft.text,fx-12,fy);ctx.globalAlpha=1;}
+                if(toolSwitchTimer>0){const alpha=Math.min(1,toolSwitchTimer/30);ctx.globalAlpha=alpha;ctx.fillStyle='#ffffff';ctx.font='10px "Press Start 2P"';ctx.textAlign='center';const textX=canvas.width/2;const textY=startY-15;const textW=ctx.measureText(toolSwitchMessage).width+16;ctx.fillStyle='rgba(0,0,0,'+(alpha*0.7)+')';ctx.fillRect(textX-textW/2,textY-12,textW,20);ctx.fillStyle='rgba(255,255,255,'+alpha+')';ctx.fillText(toolSwitchMessage,textX,textY+4);ctx.textAlign='left';ctx.globalAlpha=1;}
+                let yOff=canvas.height-18;for(let i=notifications.length-1;i>=0;i--){let n=notifications[i];if(n.timer<=0){notifications.splice(i,1);continue;}n.timer--;ctx.fillStyle='#2d1e14';ctx.fillRect(canvas.width-140,yOff-16,130,16);ctx.strokeStyle='#ebc18b';ctx.strokeRect(canvas.width-140,yOff-16,130,16);const id=n.itemId;const img=getItemImage(id);if(img){ctx.drawImage(img,canvas.width-136,yOff-14,12,12);ctx.fillStyle='#f0e6d2';ctx.font='8px "Press Start 2P"';ctx.fillText('x'+n.amount,canvas.width-120,yOff-4);}else{ctx.fillStyle='#f0e6d2';ctx.font='8px "Press Start 2P"';ctx.fillText((ITEMS[id]?.emoji||'📦')+' x'+n.amount,canvas.width-132,yOff-4);}yOff-=20;}
+                if(showInventory){ctx.fillStyle='rgba(0,0,0,0.82)';ctx.fillRect(0,0,canvas.width,canvas.height);let px=(canvas.width-440)/2,py=(canvas.height-320)/2;ctx.fillStyle='#ebc47f';ctx.fillRect(px-2,py-2,444,324);ctx.fillStyle='#5d4a33';ctx.fillRect(px,py,440,320);if(imgReady(backpackImg)){ctx.drawImage(backpackImg,px+10,py+14,24,24);ctx.fillStyle='#f0e6d2';ctx.font='11px "Press Start 2P"';ctx.fillText('背包',px+40,py+28);}else{ctx.fillStyle='#f0e6d2';ctx.font='11px "Press Start 2P"';ctx.fillText('🎒 背包',px+18,py+28);}const cols=5,slotW2=48,slotH2=48,startX2=px+28,startY2=py+65;for(let i=0;i<MAX_INV_SLOTS;i++){let r=Math.floor(i/cols),c=i%cols;let x=startX2+c*48,y=startY2+r*48;ctx.fillStyle='#7a6040';ctx.fillRect(x,y,slotW2,slotH2);ctx.strokeStyle='#ebc18b';ctx.strokeRect(x,y,slotW2,slotH2);let item=inventory[i];if(item){drawItemIcon(item, x+8, y+8, 32);ctx.font='9px "Press Start 2P"';ctx.fillStyle='#fff4d6';ctx.fillText(item.count,x+32,y+42);}if(selectedInventoryIndex===i){ctx.strokeStyle='#ffd966';ctx.lineWidth=3;ctx.strokeRect(x-2,y-2,slotW2+4,slotH2+4);}}const cgx=px+300,cgy=py+65,cgSize=26,cgGap=4;ctx.fillStyle='#3a2a1e';ctx.fillRect(cgx-4,cgy-4,cgSize*2+cgGap+8,cgSize*2+cgGap+8);ctx.strokeStyle='#ebc18b';ctx.strokeRect(cgx-4,cgy-4,cgSize*2+cgGap+8,cgSize*2+cgGap+8);ctx.fillStyle='#f0e6d2';ctx.font='5px "Press Start 2P"';ctx.fillText('合成',cgx,cgy-7);for(let row=0;row<2;row++)for(let col=0;col<2;col++){let cx=cgx+col*(cgSize+cgGap),cy=cgy+row*(cgSize+cgGap);ctx.fillStyle='#7a6040';ctx.fillRect(cx,cy,cgSize,cgSize);ctx.strokeStyle='#ebc18b';ctx.strokeRect(cx,cy,cgSize,cgSize);let idx=row*2+col;if(craftGrid[idx]){drawItemIcon(craftGrid[idx], cx+4, cy+4, 18);}}const outX=cgx+8,outY=cgy+65,outSize=34;ctx.fillStyle='#3a2a1e';ctx.fillRect(outX-2,outY-2,outSize+4,outSize+4);ctx.strokeStyle='#ebc18b';ctx.strokeRect(outX-2,outY-2,outSize+4,outSize+4);if(craftOutputItem){drawItemIcon(craftOutputItem, outX+6, outY+6, 22);}if(isCrafting){let prog=craftProgress/CRAFT_TIME;ctx.fillStyle='#ffd966';ctx.fillRect(outX,outY+outSize-3,outSize*prog,3);}}drawToolbar();const barW=12,barH=52,barX=canvas.width-barW-7,barY=startY;const border=2,fillMaxH=barH-border*2,fillH=Math.max(0,(energy/MAX_ENERGY)*fillMaxH);ctx.fillStyle='#3a2a1e';ctx.fillRect(barX,barY,barW,barH);ctx.strokeStyle='#ebc18b';ctx.lineWidth=1.5;ctx.strokeRect(barX,barY,barW,barH);ctx.fillStyle='#7cc46b';const fillY=barY+barH-border-fillH;ctx.fillRect(barX+border,fillY,barW-border*2,fillH);ctx.font='8px "Press Start 2P"';ctx.fillStyle='#f0e6d2';const eStr=Math.floor(energy)+'/'+MAX_ENERGY;const tw=ctx.measureText(eStr).width;ctx.fillText(eStr,barX-tw-5,barY+barH/2+3);if(homeArrowActive&&!isUnderground)drawHomeArrow();drawDragItem();}
+
+            async function saveGame(){try{repairMapConsistency();const saveData={version:46,seed:rng.seed,ROWS,COLS,map:map.map(r=>[...r]),cropTimer:cropTimer.map(r=>[...r]),grassTex:grassTex.map(r=>[...r]),tilledTex:tilledTex.map(r=>[...r]),digRemaining:digRemaining.map(r=>[...r]),houseOffsetX,houseOffsetY,playerX,playerY,energy,MAX_ENERGY,wateringCanWater,MAX_WATER,seasonIndex,gameDay,gameHour,gameMinute,isPM,inventory:inventory.map(i=>i?{...i}:null),currentSlot,MAX_INV_SLOTS,trees:trees.map(t=>({trunkRow:t.trunkRow,trunkCol:t.trunkCol,texVariant:t.texVariant})),selectedInventoryIndex,currentWeather,craftGrid:craftGrid.map(i=>i?{...i}:null),craftOutputItem:craftOutputItem?{...craftOutputItem}:null,isUnderground,mineLevel,mineMap:mineMap.map(r=>[...r]),mineRows,mineCols,mineEntrancePositions:mineEntrancePositions.map(p=>({r:p.r,c:p.c})),customToolSlotItem:customToolSlotItem?{...customToolSlotItem}:null};const json=JSON.stringify(saveData);const key=await getCryptoKey();const iv=crypto.getRandomValues(new Uint8Array(12));const enc=new TextEncoder().encode(json);const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc);const combined=new Uint8Array(iv.length+cipher.byteLength);combined.set(iv);combined.set(new Uint8Array(cipher),iv.length);const blob=new Blob([combined],{type:'application/octet-stream'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='stardew_'+SEASONS[seasonIndex]+gameDay+'_'+gameHour+'h'+gameMinute+'.sav';a.click();URL.revokeObjectURL(url);showMessage('💾 存档已下载');}catch(e){showMessage('存档失败');console.error(e);}}
+            async function loadGameFromFile(file){try{const buf=await file.arrayBuffer();const data=new Uint8Array(buf);if(data.length<12)throw new Error("文件太小");const iv=data.slice(0,12);const cipher=data.slice(12);const key=await getCryptoKey();const dec=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,cipher);const json=new TextDecoder().decode(dec);const save=JSON.parse(json);rng.seed=save.seed;ROWS=save.ROWS;COLS=save.COLS;map=save.map.map(row=>[...row]);cropTimer=save.cropTimer.map(row=>[...row]);if(save.grassTex)grassTex=save.grassTex.map(row=>[...row]);else{grassTex=Array(ROWS).fill().map(()=>Array(COLS).fill(0));generateGrassTexInArea(0,ROWS,0,COLS);}if(save.tilledTex)tilledTex=save.tilledTex.map(row=>[...row]);else{tilledTex=Array(ROWS).fill().map(()=>Array(COLS).fill(0));}if(save.digRemaining)digRemaining=save.digRemaining.map(row=>[...row]);else initDigRemaining();houseOffsetX=save.houseOffsetX;houseOffsetY=save.houseOffsetY;playerX=save.playerX;playerY=save.playerY;energy=save.energy;MAX_ENERGY=save.MAX_ENERGY||200;wateringCanWater=save.wateringCanWater;MAX_WATER=save.MAX_WATER||12;seasonIndex=save.seasonIndex;gameDay=save.gameDay;gameHour=save.gameHour;gameMinute=save.gameMinute;isPM=save.isPM;if(save.MAX_INV_SLOTS)MAX_INV_SLOTS=save.MAX_INV_SLOTS;inventory=save.inventory.map(i=>i?{...i}:null);if(inventory.length<MAX_INV_SLOTS)inventory.push(...Array(MAX_INV_SLOTS-inventory.length).fill(null));currentSlot=save.currentSlot;trees=save.trees?save.trees.map(t=>({trunkRow:t.trunkRow,trunkCol:t.trunkCol,texVariant:t.texVariant!==undefined?t.texVariant:randomInt(0,3)})):[];selectedInventoryIndex=(save.selectedInventoryIndex!==undefined&&save.selectedInventoryIndex<MAX_INV_SLOTS&&inventory[save.selectedInventoryIndex])?save.selectedInventoryIndex:-1;currentWeather=save.currentWeather||"SUNNY";if(save.craftGrid)craftGrid=save.craftGrid.map(i=>i?{...i}:null);if(save.craftOutputItem)craftOutputItem=save.craftOutputItem;if(save.version>=32){isUnderground=save.isUnderground||false;mineLevel=save.mineLevel||0;mineMap=save.mineMap?save.mineMap.map(r=>[...r]):[];mineRows=save.mineRows||20;mineCols=save.mineCols||20;mineEntrancePositions=save.mineEntrancePositions?save.mineEntrancePositions.map(p=>({r:p.r,c:p.c})):[];}if(save.customToolSlotItem)customToolSlotItem=save.customToolSlotItem;else customToolSlotItem=null;repairMapConsistency();ensureDigRemainingSize();updateDateDisplay();updateTimeDisplay();updateEnergyUI();updateCamera();updateSelectedHint();updateWeatherIcon();initWeatherParticles();showMessage('📂 读档成功');return true;}catch(e){showMessage('读档失败: '+(e.message||'文件损坏'));console.error(e);return false;}}
+
+            function resetGame(seed){setSeed(seed);ROWS=20;COLS=20;initMapWithSeed();playerX=6*32+16;playerY=6*32+16;energy=135;MAX_ENERGY=200;wateringCanWater=0;MAX_WATER=12;gameHour=6;gameMinute=0;isPM=false;seasonIndex=0;gameDay=1;updateDateDisplay();inventory=Array(MAX_INV_SLOTS).fill(null);inventory[0]={id:3,count:5};inventory[1]={id:11,count:3};inventory[2]={id:13,count:2};selectedInventoryIndex=-1;customToolSlotItem=null;notifications=[];floatingTexts=[];currentMessage=null;houseOffsetX=0;houseOffsetY=0;showInventory=false;updateEnergyUI();updateTimeDisplay();ensureMapBuffer();updateSelectedHint();rollNewWeather();treeAnimations=[];showSleepConfirm=false;sleepConfirmBtns=null;isSprinting=false;sprintStamina=MAX_SPRINT_STAMINA;showSprintBar=false;sprintBarHideTimer=0;homeArrowActive=false;craftGrid=[null,null,null,null];craftProgress=0;isCrafting=false;craftOutputItem=null;isFishing=false;fishingData=null;fishingBarDiv.style.display='none';isUnderground=false;mineLevel=0;mineMap=[];mineRows=20;mineCols=20;showMineExitConfirm=false;mineExitConfirmBtns=null;toolSwitchMessage=null;toolSwitchTimer=0;playerMoving=false;playerDirection='down';walkAnimTimer=0;stopAnimProgress=0;lastLegOffset=0;dragState.active=false;dragState.item=null;dragJustFinished=false;if(musicCooldownTimer)clearTimeout(musicCooldownTimer);musicCooldownTimer=null;musicCooldown=false;if(currentPlayingAudio){currentPlayingAudio.pause();currentPlayingAudio=null;}}
+
+            let canvasClickHandler,canvasCtxHandler,canvasTouchHandler,canvasMouseMoveHandler;
+            function attachCanvasEvents(){
+                if(canvasClickHandler)canvas.removeEventListener('click',canvasClickHandler);
+                if(canvasCtxHandler)canvas.removeEventListener('contextmenu',canvasCtxHandler);
+                if(canvasTouchHandler)canvas.removeEventListener('touchstart',canvasTouchHandler);
+                if(canvasMouseMoveHandler)canvas.removeEventListener('mousemove',canvasMouseMoveHandler);
+                canvasClickHandler=function(e){
+                    if (dragJustFinished) { dragJustFinished = false; return; }
+                    if (dragState.active) return;
+                    if(showMineExitConfirm){handleMineExitConfirmClick(e);return;}
+                    if(showSleepConfirm){handleSleepConfirmClick(e);return;}
+                    if(showInventory)handleInventoryClick(e);
+                    else if(!checkToolbarClick(e.clientX,e.clientY))handleWorldInteraction(e.clientX,e.clientY,false);
+                };
+                canvasCtxHandler=function(e){
+                    e.preventDefault();
+                    if (dragState.active) return false;
+                    if(showMineExitConfirm)return false;
+                    if(showSleepConfirm)return false;
+                    if(!showInventory&&!checkToolbarClick(e.clientX,e.clientY))handleWorldInteraction(e.clientX,e.clientY,true);
+                    return false;
+                };
+                canvasTouchHandler=function(e){
+                    e.preventDefault();
+                    if (dragJustFinished) { dragJustFinished = false; return; }
+                    if (dragState.active) return;
+                    if (e.touches.length === 1) {
+                        const slot = getSlotFromPoint(e.touches[0].clientX, e.touches[0].clientY);
+                        if (slot && ((slot.type === 'toolbar' && slot.index === 3 && customToolSlotItem) ||
+                            (slot.type === 'inventory' && showInventory && inventory[slot.index]))) {
+                            startDrag(e);
+                            return;
+                        }
+                    }
+                    if(showMineExitConfirm){handleMineExitConfirmClick(e.touches[0]);return;}
+                    if(showSleepConfirm){handleSleepConfirmClick(e.touches[0]);return;}
+                    if(showInventory)handleInventoryClick(e.touches[0]);
+                    else if(!checkToolbarClick(e.touches[0].clientX,e.touches[0].clientY))handleWorldInteraction(e.touches[0].clientX,e.touches[0].clientY,false);
+                };
+                canvasMouseMoveHandler=function(e){
+                    if (dragState.active) return;
+                    if(showInventory){const text=getInventoryTooltipFromMouse(e);if(text){tooltipDiv.innerHTML=text;tooltipDiv.style.left=(e.clientX+14)+'px';tooltipDiv.style.top=(e.clientY+14)+'px';tooltipDiv.classList.remove('hidden');}else tooltipDiv.classList.add('hidden');}
+                    else updateTooltip(e);
+                };
+                canvas.addEventListener('click',canvasClickHandler);
+                canvas.addEventListener('contextmenu',canvasCtxHandler);
+                canvas.addEventListener('touchstart',canvasTouchHandler,{passive:false});
+                canvas.addEventListener('mousemove',canvasMouseMoveHandler);
+                canvas.addEventListener('mouseleave',hideTooltip);
+                canvas.addEventListener('mousedown', (e) => {
+                    if (e.button !== 0) return;
+                    const slot = getSlotFromPoint(e.clientX, e.clientY);
+                    if (slot && ((slot.type === 'toolbar' && slot.index === 3 && customToolSlotItem) ||
+                        (slot.type === 'inventory' && showInventory && inventory[slot.index]))) {
+                        startDrag(e);
+                    }
+                });
+                window.addEventListener('mousemove', updateDrag);
+                window.addEventListener('mouseup', endDrag);
+                canvas.addEventListener('touchmove', updateDrag, {passive: false});
+                canvas.addEventListener('touchend', endDrag);
+            }
+            function checkToolbarClick(sx,sy){const rect=canvas.getBoundingClientRect();const cx=(sx-rect.left)*(canvas.width/rect.width);const cy=(sy-rect.top)*(canvas.height/rect.height);const slotW=54;const totalW=slotW*7;const startX=(canvas.width-totalW)/2,startY=canvas.height-74;for(let i=0;i<TOOLS.length;i++){const x=startX+i*slotW;if(cx>=x&&cx<=x+slotW&&cy>=startY&&cy<=startY+slotW){setActiveSlot(i);return true;}}return false;}
+
+            let controlMode='pc';const mobileDiv=document.getElementById('mobileControls'),noteDiv=document.getElementById('controlNote');
+            function setControlMode(m){controlMode=m;if(m==='mobile'){mobileDiv.classList.remove('hidden');setupMobileRocker();noteDiv.innerHTML='📱 摇杆移动 · 右下角背包/保存 · 右键使用工具槽物品';}else{mobileDiv.classList.add('hidden');noteDiv.innerHTML='<kbd>WASD</kbd> 移动 · <kbd>E</kbd>背包 · <kbd>L</kbd>存档 · <kbd>Shift</kbd>奔跑 · <kbd>T</kbd>聊天 · <kbd>右键</kbd>使用工具槽物品';}}
+            function setupMobileRocker(){const container=document.getElementById('mobileControls');container.innerHTML='';const rockerDiv=document.createElement('div');rockerDiv.className='rocker-area';rockerDiv.innerHTML='<div class="rocker-base"></div><div class="rocker-thumb"></div>';container.appendChild(rockerDiv);const thumb=rockerDiv.querySelector('.rocker-thumb');let active=false,centerX=0,centerY=0,maxDist=42;const SPRINT_THRESHOLD=0.85;function updateThumbPos(x,y){let dx=x-centerX,dy=y-centerY,dist=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);let limited=Math.min(dist,maxDist),nx=Math.cos(angle)*limited,ny=Math.sin(angle)*limited;thumb.style.transform='translate(calc(-50% + '+nx+'px), calc(-50% + '+ny+'px))';let horiz=nx/maxDist,vert=ny/maxDist;keys.w=(vert<-0.2);keys.s=(vert>0.2);keys.a=(horiz<-0.2);keys.d=(horiz>0.2);const pushRatio=limited/maxDist;if(pushRatio>=SPRINT_THRESHOLD&&(keys.w||keys.s||keys.a||keys.d)){if(sprintStamina>0){isSprinting=true;thumb.classList.add('sprinting');}else{isSprinting=false;thumb.classList.remove('sprinting');}}else{isSprinting=false;thumb.classList.remove('sprinting');}}function resetRocker(){thumb.style.transform='translate(-50%, -50%)';keys.w=keys.s=keys.a=keys.d=false;isSprinting=false;thumb.classList.remove('sprinting');active=false;}function onStart(e){e.preventDefault();const rect=rockerDiv.getBoundingClientRect();centerX=rect.left+rect.width/2;centerY=rect.top+rect.height/2;active=true;let point=e.touches?e.touches[0]:e;updateThumbPos(point.clientX,point.clientY);}function onMove(e){if(!active)return;e.preventDefault();let point=e.touches?e.touches[0]:e;updateThumbPos(point.clientX,point.clientY);}function onEnd(){resetRocker();active=false;}rockerDiv.addEventListener('touchstart',onStart,{passive:false});rockerDiv.addEventListener('touchmove',onMove,{passive:false});rockerDiv.addEventListener('touchend',onEnd);rockerDiv.addEventListener('mousedown',onStart);window.addEventListener('mousemove',onMove);window.addEventListener('mouseup',onEnd);const actionDiv=document.createElement('div');actionDiv.className='action-panel';actionDiv.innerHTML='<div class="action-btn" id="mobileInvBtn">🎒 背包</div><div class="action-btn" id="mobileSaveBtn">💾</div><div class="tool-cycle"><div class="tool-btn" id="prevToolBtn">◀</div><div class="tool-btn" id="nextToolBtn">▶</div></div>';container.appendChild(actionDiv);document.getElementById('mobileInvBtn').onclick=(e)=>{e.preventDefault();spawnButtonParticles(e.clientX,e.clientY);if(showSleepConfirm||showMineExitConfirm)return;showInventory=!showInventory;};document.getElementById('mobileSaveBtn').onclick=(e)=>{e.preventDefault();spawnButtonParticles(e.clientX,e.clientY);saveGame();};document.getElementById('prevToolBtn').onclick=(e)=>{e.preventDefault();spawnButtonParticles(e.clientX,e.clientY);setActiveSlot((currentSlot+6)%7);};document.getElementById('nextToolBtn').onclick=(e)=>{e.preventDefault();spawnButtonParticles(e.clientX,e.clientY);setActiveSlot((currentSlot+1)%7);};}
+
+            const mainMenu=document.getElementById('main-menu'),seedMenu=document.getElementById('seed-menu'),modeMenu=document.getElementById('mode-menu');const fileInput=document.getElementById('file-upload-input');let currentSeed='';
+            document.getElementById('show-seed-menu-btn').onclick=(e)=>{spawnButtonParticles(e.clientX,e.clientY);mainMenu.classList.add('hidden');seedMenu.classList.remove('hidden');};
+            document.getElementById('back-to-main-from-seed').onclick=(e)=>{spawnButtonParticles(e.clientX,e.clientY);seedMenu.classList.add('hidden');mainMenu.classList.remove('hidden');};
+            document.getElementById('confirm-seed-btn').onclick=(e)=>{spawnButtonParticles(e.clientX,e.clientY);currentSeed=document.getElementById('seed-input').value.trim();seedMenu.classList.add('hidden');modeMenu.classList.remove('hidden');};
+            document.getElementById('back-to-seed-from-mode').onclick=(e)=>{spawnButtonParticles(e.clientX,e.clientY);modeMenu.classList.add('hidden');seedMenu.classList.remove('hidden');};
+            document.getElementById('pc-mode-btn').onclick=(e)=>{spawnButtonParticles(e.clientX,e.clientY);modeMenu.classList.add('hidden');resetGame(currentSeed||Date.now().toString());setControlMode('pc');attachCanvasEvents();initAudioContext();startMusic('ground');};
+            document.getElementById('mobile-mode-btn').onclick=(e)=>{spawnButtonParticles(e.clientX,e.clientY);modeMenu.classList.add('hidden');resetGame(currentSeed||Date.now().toString());setControlMode('mobile');attachCanvasEvents();initAudioContext();startMusic('ground');};
+            document.getElementById('load-game-menu-btn').onclick=(e)=>{spawnButtonParticles(e.clientX,e.clientY);fileInput.click();};
+            fileInput.onchange=async()=>{const f=fileInput.files[0];if(f){showLoadingProgress();let progress=0;const interval=setInterval(()=>{progress+=Math.random()*8+2;if(progress>90)progress=90;updateLoadingProgress(progress);},100);try{const success=await loadGameFromFile(f);clearInterval(interval);if(success){updateLoadingProgress(100);setTimeout(()=>{hideLoadingProgress();mainMenu.classList.add('hidden');setControlMode('pc');attachCanvasEvents();initAudioContext();startMusic(isUnderground?'mine':'ground');},400);}else hideLoadingProgress();}catch(e){clearInterval(interval);hideLoadingProgress();}fileInput.value='';}};
+
+            window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();const menuHidden=mainMenu.classList.contains('hidden')&&seedMenu.classList.contains('hidden')&&modeMenu.classList.contains('hidden');if(!menuHidden)return;if(showMineExitConfirm){if(k==='enter'||k==='y'){leaveMine();showMineExitConfirm=false;mineExitConfirmBtns=null;e.preventDefault();}else if(k==='escape'||k==='n'){showMineExitConfirm=false;mineExitConfirmBtns=null;e.preventDefault();}return;}if(showSleepConfirm){if(k==='enter'||k==='y'){sleep();e.preventDefault();}else if(k==='escape'||k==='n'){showSleepConfirm=false;sleepConfirmBtns=null;e.preventDefault();}return;}if(showInventory){if(k==='e'||k==='escape'){showInventory=false;e.preventDefault();}return;}if(chatOpen){if(k==='escape'){closeChat();e.preventDefault();}else if(k==='enter'){sendChatMessage();e.preventDefault();}return;}if(k==='t'){openChat();e.preventDefault();return;}if(isFishing){if(k==='w'||k==='arrowup'){moveFishingHook(-12);e.preventDefault();}else if(k==='s'||k==='arrowdown'){moveFishingHook(12);e.preventDefault();}return;}if(controlMode==='pc'){if(k==='shift'){isSprinting=true;e.preventDefault();}if(k==='w'||k==='a'||k==='s'||k==='d'){keys[k]=true;e.preventDefault();}if(k==='e'){showInventory=!showInventory;e.preventDefault();}if(k>='1'&&k<='7'){setActiveSlot(parseInt(k)-1);e.preventDefault();}}if(k==='l'){saveGame();e.preventDefault();}});
+            window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(controlMode==='pc'){if(k==='shift')isSprinting=false;if(keys[k]!==undefined)keys[k]=false;}});
+            window.addEventListener('wheel',e=>{const menuHidden=mainMenu.classList.contains('hidden')&&seedMenu.classList.contains('hidden')&&modeMenu.classList.contains('hidden');if(menuHidden&&!showInventory&&!showSleepConfirm&&!showMineExitConfirm&&!isFishing&&controlMode==='pc'){e.preventDefault();let d=e.deltaY>0?1:-1;setActiveSlot((currentSlot+d+7)%7);}},{passive:false});
+            fishingBarDiv.addEventListener('touchmove',e=>{e.preventDefault();if(!isFishing)return;const touch=e.touches[0];const rect=fishingBarDiv.getBoundingClientRect();const relY=touch.clientY-rect.top;if(fishingData)fishingData.hookPos=Math.max(2,Math.min(186,relY));fishingHook.style.top=fishingData.hookPos+'px';},{passive:false});
+            fishingBarDiv.addEventListener('mousedown',e=>{if(!isFishing)return;const move=(ev)=>{const rect=fishingBarDiv.getBoundingClientRect();const relY=ev.clientY-rect.top;if(fishingData)fishingData.hookPos=Math.max(2,Math.min(186,relY));fishingHook.style.top=fishingData.hookPos+'px';};const up=()=>{window.removeEventListener('mousemove',move);window.removeEventListener('mouseup',up);};window.addEventListener('mousemove',move);window.addEventListener('mouseup',up);move(e);});
+
+            let lastTimestampLoop=null;
+            function gameLoop(now){const menuHidden=mainMenu.classList.contains('hidden')&&seedMenu.classList.contains('hidden')&&modeMenu.classList.contains('hidden');if(menuHidden){if(!showSleepConfirm&&!showMineExitConfirm&&!showInventory&&!isFishing){let delta=0;if(lastTimestampLoop===null){lastTimestampLoop=now;}else{delta=now-lastTimestampLoop;advanceTime(delta);for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(isCropTile(map[r][c])&&cropTimer[r][c]>0){cropTimer[r][c]-=delta;if(cropTimer[r][c]<=0){if(isWateredCropTile(map[r][c])){const cfg=getCropConfigByTile(map[r][c]);map[r][c]=cfg?cfg.tileHarvest:TILE.HARVESTABLE;}cropTimer[r][c]=0;}}if(!isSprinting&&sprintStamina<MAX_SPRINT_STAMINA)sprintStamina=Math.min(MAX_SPRINT_STAMINA,sprintStamina+(delta/1000)*STAMINA_REGEN_PER_SEC);updateSprintBarVisibility(delta);lastTimestampLoop=now;}let oldX=playerX,oldY=playerY;let dx=0,dy=0;if(keys.w)dy-=1;if(keys.s)dy+=1;if(keys.a)dx-=1;if(keys.d)dx+=1;const wasMoving=playerMoving;playerMoving=(dx!==0||dy!==0);if(playerMoving){let len=Math.hypot(dx,dy);let speed=(isSprinting&&sprintStamina>0)?SPRINT_SPEED:SPEED;dx=dx/len*speed;dy=dy/len*speed;tryMove(dx,dy);if(!wasMoving){stopAnimProgress=0;}walkAnimTimer+=delta;if(Math.abs(dy)>Math.abs(dx)){playerDirection=dy>0?'down':'up';}else if(dx!==0){playerDirection=dx>0?'right':'left';}}else{if(wasMoving&&stopAnimProgress<=0){stopAnimProgress=1.0;}if(!isUnderground)ensureMapBuffer();}if(stopAnimProgress>0&&!playerMoving){stopAnimProgress-=delta/STOP_ANIM_DURATION;if(stopAnimProgress<0)stopAnimProgress=0;}if(isSprinting&&sprintStamina>0){let dist=Math.hypot(playerX-oldX,playerY-oldY);if(dist>0){sprintStamina-=dist/(0.5*32)*STAMINA_CONSUME_PER_HALF_TILE;if(sprintStamina<=0){sprintStamina=0;isSprinting=false;}}}}else{lastTimestampLoop=null;playerMoving=false;walkAnimTimer=0;stopAnimProgress=0;}if(toolSwitchTimer>0)toolSwitchTimer--;if(messageTimer>0){messageTimer--;if(messageTimer<=0)currentMessage=null;}for(let i=floatingTexts.length-1;i>=0;i--){floatingTexts[i].timer--;floatingTexts[i].worldY+=floatingTexts[i].dy;if(floatingTexts[i].timer<=0)floatingTexts.splice(i,1);}updateWeatherParticles();updateTreeAnimations();updateFishing();if(isCrafting){let delta=lastTimestampLoop?now-lastTimestampLoop:0;if(delta>0){craftProgress+=delta;if(craftProgress>=CRAFT_TIME){if(!craftOutputItem)craftOutputItem={id:10,count:1};isCrafting=false;craftProgress=0;}}}checkCraft();updateCamera();drawMap();drawTreeAnimations();drawPlayer();applyLighting();drawWeatherEffects();drawUI();}requestAnimationFrame(gameLoop);}
+            requestAnimationFrame(gameLoop);
+        })();
+    </script>
+</body>
+</html>
